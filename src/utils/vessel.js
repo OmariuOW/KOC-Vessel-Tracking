@@ -25,6 +25,59 @@ export const vesselFields = [
   "SpeedSymbology",
 ];
 
+const VESSEL_TYPE_LABELS = {
+  0: "Not available",
+  20: "Wing in ground (WIG)",
+  30: "Fishing",
+  31: "Towing",
+  32: "Towing (length > 200m or breadth > 25m)",
+  33: "Dredging or underwater ops",
+  34: "Diving ops",
+  35: "Military ops",
+  36: "Sailing",
+  37: "Pleasure craft",
+  40: "High speed craft (HSC)",
+  49: "High speed craft (no additional information)",
+  50: "Pilot vessel",
+  51: "Search and rescue vessel",
+  52: "Tug",
+  53: "Port tender",
+  54: "Anti-pollution equipment",
+  55: "Law enforcement",
+  56: "Local vessel (spare)",
+  57: "Local vessel (spare)",
+  58: "Medical transport",
+  59: "Noncombatant ship",
+  60: "Passenger",
+  69: "Passenger (no additional information)",
+  70: "Cargo",
+  79: "Cargo (no additional information)",
+  80: "Tanker",
+  89: "Tanker (no additional information)",
+  90: "Other type",
+};
+
+export function getVesselTypeLabel(typeCode) {
+  const normalized = Number(typeCode);
+  if (!Number.isFinite(normalized)) {
+    return "-";
+  }
+
+  const base = Math.trunc(normalized);
+  const direct = VESSEL_TYPE_LABELS[base];
+  if (direct) {
+    return `${direct} (${base})`;
+  }
+
+  const decade = Math.floor(base / 10) * 10;
+  const decadeLabel = VESSEL_TYPE_LABELS[decade];
+  if (decadeLabel) {
+    return `${decadeLabel} (${base})`;
+  }
+
+  return `Unknown type (${base})`;
+}
+
 export function formatTimestamp(timestamp) {
   const value = Number(timestamp);
   if (!Number.isFinite(value) || value <= 0) {

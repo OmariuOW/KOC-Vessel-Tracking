@@ -18,19 +18,175 @@ import {
 } from "@mui/material";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import RoomOutlinedIcon from "@mui/icons-material/RoomOutlined";
+import AccessTimeOutlinedIcon from "@mui/icons-material/AccessTimeOutlined";
+import AlternateEmailIcon from "@mui/icons-material/AlternateEmail";
+import CategoryOutlinedIcon from "@mui/icons-material/CategoryOutlined";
+import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
+import DirectionsBoatOutlinedIcon from "@mui/icons-material/DirectionsBoatOutlined";
+import ExploreOutlinedIcon from "@mui/icons-material/ExploreOutlined";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import NavigationOutlinedIcon from "@mui/icons-material/NavigationOutlined";
+import PublicOutlinedIcon from "@mui/icons-material/PublicOutlined";
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
+import SourceOutlinedIcon from "@mui/icons-material/SourceOutlined";
+import SpeedOutlinedIcon from "@mui/icons-material/SpeedOutlined";
+import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
+import WaterDropOutlinedIcon from "@mui/icons-material/WaterDropOutlined";
 import useWindyMap from "../hooks/useWindyMap";
 import {
   buildRelativeRange,
   formatGeographicCoordinates,
   formatTimestamp,
   getVesselGeographicCoordinates,
+  getVesselTypeLabel,
   vesselFields,
 } from "../utils/vessel";
+
+const NAVSTAT_LABELS = {
+  0: "Under way using engine",
+  1: "At anchor",
+  2: "Not under command",
+  3: "Restricted manoeuverability",
+  4: "Constrained by draught",
+  5: "Moored",
+  6: "Aground",
+  7: "Engaged in fishing",
+  8: "Under way sailing",
+  14: "AIS-SART active",
+  15: "Not defined",
+};
+
+const VESSEL_INFO_FIELD_LABELS = {
+  Timestamp: "Timestamp",
+  Course: "Course",
+  Heading: "Heading",
+  Navstat: "Navigation Status",
+  Imo: "IMO",
+  Callsign: "Call Sign",
+  Type: "Type",
+  Draught: "Draught",
+  EtaAis: "ETA (AIS)",
+  Eta: "ETA",
+  Src: "Source",
+  Zone: "Zone",
+  Eca: "ECA",
+  LocationCode: "Location Code",
+  IsKOC: "KOC Vessel",
+  Speed: "Speed",
+};
+
+const HIDDEN_VESSEL_INFO_FIELDS = new Set([
+  "Id",
+  "Mmsi",
+  "SpeedSymbology",
+  "CreatedOn",
+  "Name",
+  "Destination",
+  "Latitude",
+  "Longitude",
+]);
+
+const MOBILE_VESSEL_INFO_FIELDS = new Set([
+  "Timestamp",
+  "Speed",
+  "Course",
+  "Heading",
+  "Navstat",
+  "Type",
+  "Draught",
+  "Eta",
+  "Zone",
+  "Callsign",
+  "Imo",
+  "IsKOC",
+]);
+
+const FIELD_ICON_MAP = {
+  Timestamp: AccessTimeOutlinedIcon,
+  Course: ExploreOutlinedIcon,
+  Heading: NavigationOutlinedIcon,
+  Navstat: DirectionsBoatOutlinedIcon,
+  Imo: ConfirmationNumberOutlinedIcon,
+  Callsign: AlternateEmailIcon,
+  Type: CategoryOutlinedIcon,
+  Draught: WaterDropOutlinedIcon,
+  EtaAis: AccessTimeOutlinedIcon,
+  Eta: AccessTimeOutlinedIcon,
+  Src: SourceOutlinedIcon,
+  Zone: PublicOutlinedIcon,
+  Eca: ShieldOutlinedIcon,
+  LocationCode: PlaceOutlinedIcon,
+  IsKOC: VerifiedOutlinedIcon,
+  Speed: SpeedOutlinedIcon,
+};
+
+function VesselFieldIcon({ field }) {
+  const IconComponent = FIELD_ICON_MAP[field] || InfoOutlinedIcon;
+  return <IconComponent sx={{ fontSize: 16, color: "text.secondary" }} />;
+}
+
+function formatVesselFieldValue(field, rawValue) {
+  let value = rawValue;
+
+  if (field === "Timestamp" || field === "CreatedOn") {
+    value = formatTimestamp(value);
+  }
+
+  if (field === "IsKOC") {
+    const normalized = Number(value);
+    if (Number.isFinite(normalized)) {
+      value = normalized === 1 ? "Yes" : "No";
+    }
+  }
+
+  if (field === "Navstat") {
+    const normalized = Number(value);
+    if (Number.isFinite(normalized)) {
+      value = NAVSTAT_LABELS[normalized] || String(normalized);
+    }
+  }
+
+  if (field === "Type") {
+    value = getVesselTypeLabel(value);
+  }
+
+  if (field === "Course" || field === "Heading") {
+    const normalized = Number(value);
+    if (Number.isFinite(normalized)) {
+      value = `${normalized.toFixed(1)}°`;
+    }
+  }
+
+  if (field === "Speed") {
+    const normalized = Number(value);
+    if (Number.isFinite(normalized)) {
+      value = `${normalized.toFixed(1)} kn`;
+    }
+  }
+
+  if (field === "Draught") {
+    const normalized = Number(value);
+    if (Number.isFinite(normalized)) {
+      value = `${normalized.toFixed(1)} m`;
+    }
+  }
+
+  if (value === null || value === undefined || value === "") {
+    return "-";
+  }
+
+  return String(value);
+}
 
 function ArrowSwatch({ fill, stroke }) {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-      <polygon points="12,2 22,22 12,17 2,22" fill={fill} stroke={stroke} strokeWidth="1.5" />
+      <polygon
+        points="12,2 22,22 12,17 2,22"
+        fill={fill}
+        stroke={stroke}
+        strokeWidth="1.5"
+      />
     </svg>
   );
 }
@@ -146,8 +302,14 @@ function MapWithWindyLayer() {
     setDrawerOpen(true);
   }, []);
 
-  const { error, loadVesselHistory, clearVesselHistory, searchVessels, focusVessel, clearVesselSelection } =
-    useWindyMap(windyContainerRef, onVesselClick);
+  const {
+    error,
+    loadVesselHistory,
+    clearVesselHistory,
+    searchVessels,
+    focusVessel,
+    clearVesselSelection,
+  } = useWindyMap(windyContainerRef, onVesselClick);
 
   const applyQuickRange = useCallback((minutesBack, rangeKey) => {
     const { from, to } = buildRelativeRange(minutesBack);
@@ -240,7 +402,9 @@ function MapWithWindyLayer() {
         }
       } catch (loadError) {
         setHistoryMessageType("error");
-        setHistoryMessage(loadError?.message || "Failed to load vessel history.");
+        setHistoryMessage(
+          loadError?.message || "Failed to load vessel history.",
+        );
       } finally {
         setHistoryLoading(false);
       }
@@ -282,6 +446,26 @@ function MapWithWindyLayer() {
     () => getVesselGeographicCoordinates(selectedVessel),
     [selectedVessel],
   );
+  const vesselInfoItems = useMemo(() => {
+    if (!selectedVessel) {
+      return [];
+    }
+    return vesselFields
+      .filter((field) => !HIDDEN_VESSEL_INFO_FIELDS.has(field))
+      .map((field) => ({
+        field,
+        label: VESSEL_INFO_FIELD_LABELS[field] || field,
+        value: formatVesselFieldValue(field, selectedVessel[field]),
+      }));
+  }, [selectedVessel]);
+  const displayedVesselInfoItems = useMemo(() => {
+    if (!isMobile) {
+      return vesselInfoItems;
+    }
+    return vesselInfoItems.filter((item) =>
+      MOBILE_VESSEL_INFO_FIELDS.has(item.field),
+    );
+  }, [isMobile, vesselInfoItems]);
   const handleCloseDrawer = useCallback(() => {
     setDrawerOpen(false);
     setSelectedVessel(null);
@@ -311,7 +495,10 @@ function MapWithWindyLayer() {
   return (
     <Box className="windy-map-wrapper">
       {error ? (
-        <Alert severity="warning" sx={{ position: "absolute", zIndex: 2, m: 2 }}>
+        <Alert
+          severity="warning"
+          sx={{ position: "absolute", zIndex: 2, m: 2 }}
+        >
           {error}
         </Alert>
       ) : null}
@@ -382,7 +569,9 @@ function MapWithWindyLayer() {
                 ...params.InputProps,
                 endAdornment: (
                   <>
-                    {searchLoading ? <CircularProgress color="inherit" size={16} /> : null}
+                    {searchLoading ? (
+                      <CircularProgress color="inherit" size={16} />
+                    ) : null}
                     {params.InputProps.endAdornment}
                   </>
                 ),
@@ -416,33 +605,70 @@ function MapWithWindyLayer() {
                   p: 0.5,
                 }}
               >
-                <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  justifyContent="space-between"
+                  spacing={1}
+                >
                   <Box sx={{ minWidth: 0 }}>
                     <Typography
                       variant="h6"
-                      sx={{ lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+                      sx={{
+                        lineHeight: 1.2,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
                     >
                       {selectedVessel?.Name || "Unknown Vessel"}
                     </Typography>
-                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: "text.secondary" }}
+                    >
                       MMSI: {selectedVessel?.Mmsi || "-"}
                     </Typography>
-                    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.2 }}>
-                      <PlaceOutlinedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
+                    <Stack
+                      direction="row"
+                      spacing={0.5}
+                      alignItems="center"
+                      sx={{ mt: 0.2 }}
+                    >
+                      <PlaceOutlinedIcon
+                        sx={{ fontSize: 14, color: "text.secondary" }}
+                      />
                       <Typography
                         variant="caption"
-                        sx={{ color: "text.secondary", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+                        sx={{
+                          color: "text.secondary",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
                       >
                         Destination: {selectedVessel?.Destination || "-"}
                       </Typography>
                     </Stack>
-                    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.2 }}>
-                      <RoomOutlinedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
+                    <Stack
+                      direction="row"
+                      spacing={0.5}
+                      alignItems="center"
+                      sx={{ mt: 0.2 }}
+                    >
+                      <RoomOutlinedIcon
+                        sx={{ fontSize: 14, color: "text.secondary" }}
+                      />
                       <Typography
                         variant="caption"
-                        sx={{ color: "text.secondary", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+                        sx={{
+                          color: "text.secondary",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
                       >
-                        Coordinates (WGS84): {formatGeographicCoordinates(vesselGeoCoordinates)}
+                        {formatGeographicCoordinates(vesselGeoCoordinates)}
                       </Typography>
                     </Stack>
                   </Box>
@@ -457,7 +683,10 @@ function MapWithWindyLayer() {
                       flexShrink: 0,
                     }}
                   >
-                    <VesselSymbolPreview vessel={selectedVessel} vesselStatus={vesselStatus} />
+                    <VesselSymbolPreview
+                      vessel={selectedVessel}
+                      vesselStatus={vesselStatus}
+                    />
                     <Typography variant="caption" sx={{ fontWeight: 700 }}>
                       {vesselStatus.label}
                     </Typography>
@@ -477,49 +706,98 @@ function MapWithWindyLayer() {
               </Tabs>
 
               {activeTab === 0 ? (
-                <Stack spacing={1}>
-                  {vesselFields
-                    .filter(
-                      (field) =>
-                        ![
-                          "Id",
-                          "Mmsi",
-                          "SpeedSymbology",
-                          "CreatedOn",
-                          "Name",
-                          "Destination",
-                          "Latitude",
-                          "Longitude",
-                        ].includes(
-                          field,
-                        ),
-                    )
-                    .map((field) => {
-                    let value = selectedVessel[field];
-                    if (field === "Timestamp" || field === "CreatedOn") {
-                      value = formatTimestamp(value);
-                    }
-                    if (field === "IsKOC") {
-                      const normalized = Number(value);
-                      if (Number.isFinite(normalized)) {
-                        value = normalized === 1 ? "Yes" : "No";
-                      }
-                    }
-                    if (value === null || value === undefined || value === "") {
-                      value = "-";
-                    }
-                    return (
-                      <Typography key={field} variant="body2">
-                        <strong>{field}:</strong> {String(value)}
-                      </Typography>
-                    );
-                    })}
-                </Stack>
+                isMobile ? (
+                  <Stack spacing={0.8}>
+                    {displayedVesselInfoItems.map((item) => (
+                      <Stack
+                        key={item.field}
+                        direction="row"
+                        spacing={0.9}
+                        alignItems="center"
+                        sx={{
+                          px: 1,
+                          py: 0.8,
+                          borderRadius: 1.5,
+                          bgcolor: "rgba(15, 23, 42, 0.03)",
+                        }}
+                      >
+                        <VesselFieldIcon field={item.field} />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography
+                            variant="caption"
+                            sx={{ color: "text.secondary", display: "block" }}
+                          >
+                            {item.label}
+                          </Typography>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              fontWeight: 700,
+                              lineHeight: 1.2,
+                              wordBreak: "break-word",
+                            }}
+                          >
+                            {item.value}
+                          </Typography>
+                        </Box>
+                      </Stack>
+                    ))}
+                  </Stack>
+                ) : (
+                  <Box
+                    sx={{
+                      display: "grid",
+                      gridTemplateColumns: {
+                        xs: "1fr",
+                        sm: "repeat(2, minmax(0, 1fr))",
+                        md: "repeat(3, minmax(0, 1fr))",
+                      },
+                      gap: 1,
+                    }}
+                  >
+                    {displayedVesselInfoItems.map((item) => (
+                      <Box
+                        key={item.field}
+                        sx={{
+                          p: 1,
+                          borderRadius: 1.5,
+                          border: "1px solid",
+                          borderColor: "divider",
+                          bgcolor: "rgba(15, 23, 42, 0.03)",
+                          minHeight: 64,
+                        }}
+                      >
+                        <Stack direction="row" spacing={0.6} alignItems="center">
+                          <VesselFieldIcon field={item.field} />
+                          <Typography
+                            variant="caption"
+                            sx={{ color: "text.secondary", letterSpacing: 0.2 }}
+                          >
+                            {item.label}
+                          </Typography>
+                        </Stack>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            mt: 0.35,
+                            fontWeight: 700,
+                            lineHeight: 1.25,
+                            wordBreak: "break-word",
+                          }}
+                        >
+                          {item.value}
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Box>
+                )
               ) : (
                 <Stack spacing={1}>
                   <ButtonGroup size="small" variant="outlined" fullWidth>
                     <Button
-                      variant={filterMode === "quick" ? "contained" : "outlined"}
+                      variant={
+                        filterMode === "quick" ? "contained" : "outlined"
+                      }
                       onClick={() => setFilterMode("quick")}
                       disabled={historyLoading}
                       sx={compactButtonSx}
@@ -527,7 +805,9 @@ function MapWithWindyLayer() {
                       Preset Range
                     </Button>
                     <Button
-                      variant={filterMode === "custom" ? "contained" : "outlined"}
+                      variant={
+                        filterMode === "custom" ? "contained" : "outlined"
+                      }
                       onClick={() => setFilterMode("custom")}
                       disabled={historyLoading}
                       sx={compactButtonSx}
@@ -538,7 +818,10 @@ function MapWithWindyLayer() {
 
                   {filterMode === "quick" ? (
                     <Stack spacing={1}>
-                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                      <Typography
+                        variant="caption"
+                        sx={{ color: "text.secondary" }}
+                      >
                         Selected range:{" "}
                         {selectedRangeKey === "1h"
                           ? "Last hour"
@@ -551,10 +834,16 @@ function MapWithWindyLayer() {
                                 : "Custom"}
                       </Typography>
 
-                      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{ flexWrap: "wrap" }}
+                      >
                         <Button
                           size="small"
-                          variant={selectedRangeKey === "1h" ? "contained" : "outlined"}
+                          variant={
+                            selectedRangeKey === "1h" ? "contained" : "outlined"
+                          }
                           onClick={() => handleQuickRangeClick(60, "1h")}
                           disabled={historyLoading}
                           sx={compactButtonSx}
@@ -563,7 +852,9 @@ function MapWithWindyLayer() {
                         </Button>
                         <Button
                           size="small"
-                          variant={selectedRangeKey === "3h" ? "contained" : "outlined"}
+                          variant={
+                            selectedRangeKey === "3h" ? "contained" : "outlined"
+                          }
                           onClick={() => handleQuickRangeClick(180, "3h")}
                           disabled={historyLoading}
                           sx={compactButtonSx}
@@ -572,7 +863,9 @@ function MapWithWindyLayer() {
                         </Button>
                         <Button
                           size="small"
-                          variant={selectedRangeKey === "1d" ? "contained" : "outlined"}
+                          variant={
+                            selectedRangeKey === "1d" ? "contained" : "outlined"
+                          }
                           onClick={() => handleQuickRangeClick(1440, "1d")}
                           disabled={historyLoading}
                           sx={compactButtonSx}
@@ -581,7 +874,9 @@ function MapWithWindyLayer() {
                         </Button>
                         <Button
                           size="small"
-                          variant={selectedRangeKey === "1w" ? "contained" : "outlined"}
+                          variant={
+                            selectedRangeKey === "1w" ? "contained" : "outlined"
+                          }
                           onClick={() => handleQuickRangeClick(10080, "1w")}
                           disabled={historyLoading}
                           sx={compactButtonSx}
@@ -643,7 +938,11 @@ function MapWithWindyLayer() {
                     Clear Track
                   </Button>
 
-                  {historyMessage ? <Alert severity={historyMessageType}>{historyMessage}</Alert> : null}
+                  {historyMessage ? (
+                    <Alert severity={historyMessageType}>
+                      {historyMessage}
+                    </Alert>
+                  ) : null}
                 </Stack>
               )}
             </Stack>
