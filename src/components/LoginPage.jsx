@@ -54,15 +54,18 @@ function LoginPage({ onLogin }) {
                 src={kocLogo}
                 alt="KOC Marine Tracker"
                 sx={{
-                  width: 88,
-                  height: 88,
+                  width: 120,
+                  height: 120,
                   objectFit: "contain",
                 }}
               />
               <Typography variant="h5" sx={{ fontWeight: 700 }}>
                 KOC Marine Tracker
               </Typography>
-              <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+              <Typography
+                variant="body2"
+                sx={{ color: "text.secondary", mt: 0.5 }}
+              >
                 Sign in to access the main dashboard.
               </Typography>
             </Stack>
@@ -90,7 +93,12 @@ function LoginPage({ onLogin }) {
                   disabled={loading}
                   fullWidth
                 />
-                <Button type="submit" variant="contained" size="small" disabled={loading}>
+                <Button
+                  type="submit"
+                  variant="contained"
+                  size="small"
+                  disabled={loading}
+                >
                   {loading ? "Signing in..." : "Login"}
                 </Button>
               </Stack>
