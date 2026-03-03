@@ -1,0 +1,47 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
+import { registerSW } from "virtual:pwa-register";
+import App from "./App";
+import "./App.css";
+
+if (import.meta.env.PROD) {
+  registerSW({
+    immediate: true,
+  });
+}
+
+if (import.meta.env.DEV && "serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) => {
+      registrations.forEach((registration) => registration.unregister());
+    })
+    .catch(() => {});
+}
+
+const theme = createTheme({
+  palette: {
+    mode: "light",
+    primary: {
+      main: "#0b1f3a",
+    },
+    secondary: {
+      main: "#0c7ea4",
+    },
+    background: {
+      default: "#eff4fb",
+      paper: "#ffffff",
+    },
+  },
+  typography: {
+    fontFamily: '"Segoe UI", "Roboto", "Helvetica", "Arial", sans-serif',
+  },
+});
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <ThemeProvider theme={theme}>
+    <CssBaseline />
+    <App />
+  </ThemeProvider>,
+);
