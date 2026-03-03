@@ -9,13 +9,15 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import kocLogo from "../../assets/images/KOC.png";
 
 function LoginPage({ onLogin }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
 
@@ -24,13 +26,20 @@ function LoginPage({ onLogin }) {
       return;
     }
 
-    const loginResult = onLogin?.({
-      username: username.trim(),
-      password: password.trim(),
-    });
+    setLoading(true);
+    try {
+      const loginResult = await onLogin?.({
+        username: username.trim(),
+        password: password.trim(),
+      });
 
-    if (loginResult === false) {
-      setError("Invalid username or password.");
+      if (!loginResult?.ok) {
+        setError(loginResult?.message || "Invalid username or password.");
+      }
+    } catch {
+      setError("Unable to complete login. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -39,14 +48,24 @@ function LoginPage({ onLogin }) {
       <Card className="login-card" elevation={8}>
         <CardContent sx={{ p: 3 }}>
           <Stack spacing={2}>
-            <Box>
+            <Stack spacing={1} alignItems="center">
+              <Box
+                component="img"
+                src={kocLogo}
+                alt="KOC Marine Tracker"
+                sx={{
+                  width: 88,
+                  height: 88,
+                  objectFit: "contain",
+                }}
+              />
               <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                Vessel Tracking Login
+                KOC Marine Tracker
               </Typography>
               <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
-                Sign in to access live vessels and history.
+                Sign in to access the main dashboard.
               </Typography>
-            </Box>
+            </Stack>
 
             {error ? <Alert severity="error">{error}</Alert> : null}
 
@@ -58,6 +77,7 @@ function LoginPage({ onLogin }) {
                   autoComplete="username"
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
+                  disabled={loading}
                   fullWidth
                 />
                 <TextField
@@ -67,10 +87,11 @@ function LoginPage({ onLogin }) {
                   autoComplete="current-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
+                  disabled={loading}
                   fullWidth
                 />
-                <Button type="submit" variant="contained" size="small">
-                  Login
+                <Button type="submit" variant="contained" size="small" disabled={loading}>
+                  {loading ? "Signing in..." : "Login"}
                 </Button>
               </Stack>
             </Box>

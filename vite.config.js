@@ -8,15 +8,15 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: [
+        "KOC.png",
         "apple-touch-icon.png",
-        "pwa-192x192.png",
-        "pwa-512x512.png",
+        "koc-192x192.png",
+        "koc-512x512.png",
       ],
       manifest: {
-        name: "Vessel Tracking PWA",
-        short_name: "VesselTrack",
-        description:
-          "React + ArcGIS JavaScript SDK app with offline-ready PWA support.",
+        name: "KOC Marine Tracker",
+        short_name: "KOC Marine",
+        description: "KOC Marine Tracker with live vessel map and history.",
         theme_color: "#0b1f3a",
         background_color: "#eff4fb",
         display: "standalone",
@@ -25,17 +25,17 @@ export default defineConfig({
         start_url: "/",
         icons: [
           {
-            src: "pwa-192x192.png",
+            src: "koc-192x192.png",
             sizes: "192x192",
             type: "image/png",
           },
           {
-            src: "pwa-512x512.png",
+            src: "koc-512x512.png",
             sizes: "512x512",
             type: "image/png",
           },
           {
-            src: "pwa-512x512.png",
+            src: "koc-512x512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "any maskable",

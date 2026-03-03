@@ -2,17 +2,42 @@ import { useState } from "react";
 import LoginPage from "./components/LoginPage";
 import MapWithWindyLayer from "./components/MapWithWindyLayer";
 
-const AUTH_STORAGE_KEY = "vt_auth";
+const AUTH_STORAGE_KEY = "koc_marine_auth";
+const LOGIN_API_URL = "https://dev.openware.com.kw/KOC/Marine/api/auth/login";
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(
     () => window.localStorage.getItem(AUTH_STORAGE_KEY) === "1",
   );
 
-  const handleLogin = () => {
-    window.localStorage.setItem(AUTH_STORAGE_KEY, "1");
-    setIsAuthenticated(true);
-    return true;
+  const handleLogin = async ({ username, password }) => {
+    try {
+      const url = new URL(LOGIN_API_URL);
+      url.searchParams.set("username", username);
+      url.searchParams.set("password", password);
+      url.searchParams.set("userName", username);
+
+      const response = await fetch(url.toString(), {
+        method: "GET",
+        credentials: "include",
+      });
+
+      if (response.status === 200) {
+        window.localStorage.setItem(AUTH_STORAGE_KEY, "1");
+        setIsAuthenticated(true);
+        return { ok: true };
+      }
+
+      return {
+        ok: false,
+        message: `Login failed (${response.status}).`,
+      };
+    } catch {
+      return {
+        ok: false,
+        message: "Unable to reach login service.",
+      };
+    }
   };
 
   if (!isAuthenticated) {

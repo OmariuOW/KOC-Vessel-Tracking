@@ -29,10 +29,7 @@ body,
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background:
-    radial-gradient(circle at 20% 20%, rgba(12, 126, 164, 0.24), transparent 42%),
-    radial-gradient(circle at 80% 12%, rgba(11, 31, 58, 0.2), transparent 34%),
-    linear-gradient(180deg, #eff4fb 0%, #e2eaf7 100%);
+  background: #0060a9;
 }
 
 .login-card {
