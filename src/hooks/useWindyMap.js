@@ -1,0 +1,352 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CONFIG,
+  LEAFLET_CSS_URL,
+  VESSEL_HISTORY_API_URL,
+  VESSEL_REFRESH_INTERVAL_MINUTES,
+  WINDY_BOOT_URL,
+  WINDY_OPTIONS,
+  ensureEsriLeaflet,
+  ensureLeaflet14,
+  getWindyInitFn,
+} from "../utils/windy/bootstrap";
+import { loadScript, loadStylesheet } from "../utils/windy/domAssets";
+import { addExternalLayers } from "../utils/windy/layers";
+
+function useWindyMap(containerRef, onVesselClick) {
+  const [error, setError] = useState("");
+  const mapRef = useRef(null);
+  const historyLayerGroupRef = useRef(null);
+  const historyRequestSeqRef = useRef(0);
+  const historyAbortControllerRef = useRef(null);
+  const selectVesselRef = useRef(null);
+
+  const clearVesselHistory = useCallback(() => {
+    historyRequestSeqRef.current += 1;
+    historyAbortControllerRef.current?.abort?.();
+    historyAbortControllerRef.current = null;
+    historyLayerGroupRef.current?.clearLayers?.();
+  }, []);
+
+  const drawVesselHistory = useCallback((historyPoints) => {
+    const L = window?.L;
+    const map = mapRef.current;
+    if (!L || !map) {
+      return { count: 0 };
+    }
+
+    if (!historyLayerGroupRef.current) {
+      historyLayerGroupRef.current = L.layerGroup().addTo(map);
+    }
+    const historyGroup = historyLayerGroupRef.current;
+    historyGroup.clearLayers();
+
+    const orderedPoints = [...(historyPoints || [])]
+      .filter((point) => Number.isFinite(Number(point?.lat)) && Number.isFinite(Number(point?.lon)))
+      .sort((a, b) => {
+        const ta = Number(a?.timestamp || 0);
+        const tb = Number(b?.timestamp || 0);
+        return ta - tb;
+      });
+
+    const latlngs = orderedPoints.map((point) => [Number(point.lat), Number(point.lon)]);
+
+    if (latlngs.length === 0) {
+      return { count: 0 };
+    }
+
+    let path = null;
+    if (latlngs.length > 1) {
+      // Draw a strong, readable track line above windy overlays.
+      L.polyline(latlngs, {
+        color: "#002b36",
+        weight: 7,
+        opacity: 0.35,
+      }).addTo(historyGroup);
+
+      path = L.polyline(latlngs, {
+        color: "#00e5ff",
+        weight: 4,
+        opacity: 0.95,
+        lineJoin: "round",
+      }).addTo(historyGroup);
+      path.bringToFront?.();
+    }
+
+    const firstPoint = orderedPoints[0];
+    const lastPoint = orderedPoints[orderedPoints.length - 1];
+
+    const startTimestamp = firstPoint?.timestamp
+      ? new Date(firstPoint.timestamp).toLocaleString()
+      : "Start";
+    const endTimestamp = lastPoint?.timestamp
+      ? new Date(lastPoint.timestamp).toLocaleString()
+      : "End";
+
+    L.circleMarker(latlngs[0], {
+      radius: 7,
+      color: "#2e7d32",
+      fillColor: "#66bb6a",
+      fillOpacity: 1,
+      weight: 2,
+    })
+      .bindTooltip(`Start: ${startTimestamp}`, { direction: "top" })
+      .addTo(historyGroup);
+
+    L.circleMarker(latlngs[latlngs.length - 1], {
+      radius: 7,
+      color: "#b71c1c",
+      fillColor: "#ef5350",
+      fillOpacity: 1,
+      weight: 2,
+    })
+      .bindTooltip(`End: ${endTimestamp}`, { direction: "top" })
+      .addTo(historyGroup);
+
+    const bounds = (path || L.polyline(latlngs)).getBounds();
+    if (bounds?.isValid?.()) {
+      map.fitBounds(bounds, { padding: [30, 30] });
+    }
+
+    return { count: latlngs.length };
+  }, []);
+
+  const loadVesselHistory = useCallback(
+    async ({ mmsi, from, to }) => {
+      if (!mmsi) {
+        throw new Error("Please select a vessel with MMSI.");
+      }
+      if (!from || !to) {
+        throw new Error("Please select both from and to dates.");
+      }
+
+      const url = new URL(VESSEL_HISTORY_API_URL);
+      url.searchParams.set("mmsi", String(mmsi));
+      url.searchParams.set("from", from);
+      url.searchParams.set("to", to);
+
+      historyAbortControllerRef.current?.abort?.();
+      const controller = new AbortController();
+      historyAbortControllerRef.current = controller;
+      const requestSeq = historyRequestSeqRef.current + 1;
+      historyRequestSeqRef.current = requestSeq;
+
+      try {
+        const response = await fetch(url.toString(), { signal: controller.signal });
+        if (!response.ok) {
+          throw new Error(`History request failed (${response.status}).`);
+        }
+
+        const payload = await response.json();
+        if (!Array.isArray(payload)) {
+          throw new Error("Unexpected history response format.");
+        }
+
+        if (requestSeq !== historyRequestSeqRef.current) {
+          return { count: 0, stale: true };
+        }
+
+        return drawVesselHistory(payload);
+      } catch (requestError) {
+        if (requestError?.name === "AbortError") {
+          return { count: 0, aborted: true };
+        }
+        throw requestError;
+      }
+    },
+    [drawVesselHistory],
+  );
+
+  const searchVessels = useCallback(async (queryText) => {
+    const term = String(queryText || "").trim();
+    if (term.length < 2) {
+      return [];
+    }
+
+    const escaped = term.replace(/'/g, "''");
+    const numeric = /^\d+$/.test(term);
+    const whereParts = [`UPPER(Name) LIKE '%${escaped.toUpperCase()}%'`];
+
+    if (numeric) {
+      whereParts.push(`Mmsi LIKE '%${escaped}%'`);
+      whereParts.push(`Imo LIKE '%${escaped}%'`);
+    }
+
+    const url = new URL(`${CONFIG.vesselsFeatureLayerUrl}/query`);
+    url.searchParams.set("f", "json");
+    url.searchParams.set("where", whereParts.join(" OR "));
+    url.searchParams.set(
+      "outFields",
+      "OBJECTID,Name,Mmsi,Imo,Timestamp,CreatedOn,Course,Heading,Navstat,Type,Destination,Eta,Src,Zone,Draught,Speed,SpeedSymbology,Callsign,Latitude,Longitude,LocationCode,Eca,IsKOC",
+    );
+    url.searchParams.set("orderByFields", "Timestamp DESC");
+    url.searchParams.set("returnGeometry", "true");
+    url.searchParams.set("outSR", "4326");
+    url.searchParams.set("resultRecordCount", "20");
+
+    const response = await fetch(url.toString());
+    if (!response.ok) {
+      throw new Error(`Search request failed (${response.status}).`);
+    }
+
+    const payload = await response.json();
+    const features = Array.isArray(payload?.features) ? payload.features : [];
+    const unique = new Set();
+    const options = [];
+
+    for (const feature of features) {
+      const attributes = feature?.attributes || {};
+      const geometry = feature?.geometry || null;
+      const key =
+        attributes?.Mmsi ||
+        attributes?.Imo ||
+        attributes?.OBJECTID ||
+        `${attributes?.Name || "vessel"}-${geometry?.x || "x"}-${geometry?.y || "y"}`;
+      if (unique.has(key)) {
+        continue;
+      }
+      unique.add(key);
+
+      const lon = Number(geometry?.x);
+      const lat = Number(geometry?.y);
+      const point = Number.isFinite(lon) && Number.isFinite(lat) ? { lat, lon } : null;
+
+      options.push({
+        ...attributes,
+        __point: point,
+      });
+    }
+
+    return options;
+  }, []);
+
+  const focusVessel = useCallback(
+    (vessel) => {
+      if (!vessel) {
+        return;
+      }
+
+      const map = mapRef.current;
+      const selected = selectVesselRef.current?.(vessel, { openDetails: true, zoomTo: true });
+      if (selected) {
+        return;
+      }
+
+      const point = vessel?.__point;
+      if (map && point && Number.isFinite(point.lat) && Number.isFinite(point.lon)) {
+        map.flyTo([point.lat, point.lon], Math.max(map.getZoom(), 9), { duration: 0.7 });
+      }
+
+      onVesselClick?.({
+        ...vessel,
+        Point: {
+          X: vessel?.Longitude ?? null,
+          Y: vessel?.Latitude ?? null,
+        },
+      });
+    },
+    [onVesselClick],
+  );
+
+  useEffect(() => {
+    let isCancelled = false;
+    let mapInstance = null;
+    let cleanupLayers = [];
+    let vesselRefreshTimer = null;
+
+    const init = async () => {
+      try {
+        setError("");
+        await loadStylesheet("leaflet-css-lib", LEAFLET_CSS_URL);
+        await ensureLeaflet14();
+        await loadScript("windy-libboot", `${WINDY_BOOT_URL}?v=${Date.now()}`);
+        await ensureEsriLeaflet();
+
+        if (isCancelled) {
+          return;
+        }
+
+        const windyInit = getWindyInitFn();
+        if (!windyInit) {
+          throw new Error("Windy SDK loaded but windyInit is unavailable.");
+        }
+
+        windyInit(WINDY_OPTIONS, (windyAPI) => {
+          if (isCancelled) {
+            return;
+          }
+
+          const map = windyAPI?.map;
+          const store = windyAPI?.store;
+          if (!map) {
+            setError("Windy map initialization failed.");
+            return;
+          }
+
+          mapInstance = map;
+          mapRef.current = map;
+          map.options.minZoom = 1;
+          map.options.maxZoom = 20;
+          map.options.zoomControl = true;
+
+          try {
+            windyAPI?.overlays?.wind?.setMetric?.("km/h");
+            windyAPI?.overlays?.rain?.setMetric?.("mm");
+            store?.set?.("overlay", "wind");
+          } catch {
+            // ignore
+          }
+
+          const externalLayers = addExternalLayers(map, onVesselClick);
+          cleanupLayers = externalLayers.layers;
+          selectVesselRef.current = externalLayers.selectVessel || null;
+
+          if (externalLayers.vesselLayer?.refresh) {
+            vesselRefreshTimer = setInterval(() => {
+              externalLayers.vesselLayer.refresh();
+            }, VESSEL_REFRESH_INTERVAL_MINUTES * 60 * 1000);
+          }
+
+          setTimeout(() => {
+            if (!isCancelled && mapInstance?.invalidateSize) {
+              mapInstance.invalidateSize();
+            }
+          }, 0);
+        });
+      } catch (initError) {
+        if (!isCancelled) {
+          setError(initError.message || "Unable to initialize Windy map.");
+        }
+      }
+    };
+
+    if (containerRef.current) {
+      init();
+    }
+
+    return () => {
+      isCancelled = true;
+      clearVesselHistory();
+      historyLayerGroupRef.current = null;
+      mapRef.current = null;
+      selectVesselRef.current = null;
+      if (vesselRefreshTimer) {
+        clearInterval(vesselRefreshTimer);
+      }
+      cleanupLayers.forEach((layer) => {
+        try {
+          mapInstance?.removeLayer?.(layer);
+        } catch {
+          // ignore
+        }
+      });
+      if (containerRef.current) {
+        containerRef.current.innerHTML = "";
+      }
+    };
+  }, [clearVesselHistory, containerRef, onVesselClick]);
+
+  return { error, loadVesselHistory, clearVesselHistory, searchVessels, focusVessel };
+}
+
+export default useWindyMap;

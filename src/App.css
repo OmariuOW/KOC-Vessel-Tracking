@@ -14,6 +14,7 @@ body,
 .windy-map-wrapper {
   height: 100vh;
   width: 100vw;
+  position: relative;
 }
 
 .windy-map-canvas {
