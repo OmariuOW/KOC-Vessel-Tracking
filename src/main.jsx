@@ -35,7 +35,7 @@ const theme = createTheme({
     },
   },
   typography: {
-    fontFamily: '"Segoe UI", "Roboto", "Helvetica", "Arial", sans-serif',
+    fontFamily: '"Cairo", "Segoe UI", "Roboto", "Helvetica", "Arial", sans-serif',
   },
 });
 

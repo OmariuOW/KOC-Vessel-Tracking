@@ -101,7 +101,7 @@ export async function ensureEsriLeaflet() {
 }
 
 export async function ensureLeafletShapeMarkers() {
-  if (window?.L?.shapeMarker) {
+  if (window?.L?.shapeMarkers || window?.L?.shapeMarker) {
     return;
   }
 
@@ -111,8 +111,11 @@ export async function ensureLeafletShapeMarkers() {
     `${LEAFLET_SHAPE_MARKERS_URL}?v=${Date.now()}`,
   );
 
-  if (!window?.L?.shapeMarker) {
-    throw new Error("Failed to initialize Leaflet Shape Markers.");
+  if (!window?.L?.shapeMarkers && !window?.L?.shapeMarker) {
+    // Some renderer combos may still work without this helper;
+    // don't hard-fail map startup.
+    // eslint-disable-next-line no-console
+    console.warn("Leaflet Shape Markers plugin did not expose expected API.");
   }
 }
 

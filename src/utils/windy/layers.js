@@ -45,6 +45,7 @@ function isSameVessel(left, right) {
 
 function buildSelectionHalo(L, latlng) {
   const outer = L.circleMarker(latlng, {
+    pane: "koc-vessel-selection-pane",
     radius: 12,
     color: "#0b0d12",
     weight: 3,
@@ -53,6 +54,7 @@ function buildSelectionHalo(L, latlng) {
   });
 
   const inner = L.circleMarker(latlng, {
+    pane: "koc-vessel-selection-pane",
     radius: 10,
     color: "#29b6f6",
     weight: 2,
@@ -100,7 +102,19 @@ function vesselToDetailsPayload(properties, symbolPreview = null) {
 export function addExternalLayers(map, onVesselClick) {
   const { L } = window;
   if (!L?.esri) {
-    return { layers: [], vesselLayer: null, selectVessel: null };
+    return { layers: [], vesselLayer: null, selectVessel: null, clearSelection: null };
+  }
+
+  // Keep vessel symbols above Windy/weather overlays.
+  if (!map.getPane("koc-vessels-pane")) {
+    const pane = map.createPane("koc-vessels-pane");
+    pane.style.zIndex = "920";
+    pane.style.pointerEvents = "auto";
+  }
+  if (!map.getPane("koc-vessel-selection-pane")) {
+    const pane = map.createPane("koc-vessel-selection-pane");
+    pane.style.zIndex = "930";
+    pane.style.pointerEvents = "none";
   }
 
   const layers = [];
@@ -177,6 +191,7 @@ export function addExternalLayers(map, onVesselClick) {
         url: CONFIG.vesselsFeatureLayerUrl,
         useCors: true,
         ignoreRenderer: false,
+        pane: "koc-vessels-pane",
       })
       .addTo(map);
 
@@ -272,5 +287,5 @@ export function addExternalLayers(map, onVesselClick) {
     // ignore
   }
 
-  return { layers, vesselLayer, selectVessel };
+  return { layers, vesselLayer, selectVessel, clearSelection };
 }

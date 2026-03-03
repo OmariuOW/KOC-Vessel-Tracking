@@ -68,6 +68,9 @@ function LoginPage({ onLogin }) {
               >
                 Sign in to access the main dashboard.
               </Typography>
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                Demo login: admin / admin
+              </Typography>
             </Stack>
 
             {error ? <Alert severity="error">{error}</Alert> : null}

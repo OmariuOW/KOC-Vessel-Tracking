@@ -22,6 +22,7 @@ function useWindyMap(containerRef, onVesselClick) {
   const historyRequestSeqRef = useRef(0);
   const historyAbortControllerRef = useRef(null);
   const selectVesselRef = useRef(null);
+  const clearVesselSelectionRef = useRef(null);
 
   const clearVesselHistory = useCallback(() => {
     historyRequestSeqRef.current += 1;
@@ -250,9 +251,16 @@ function useWindyMap(containerRef, onVesselClick) {
     [onVesselClick],
   );
 
+  const clearVesselSelection = useCallback(() => {
+    clearVesselSelectionRef.current?.();
+  }, []);
+
   useEffect(() => {
     let isCancelled = false;
     let mapInstance = null;
+    let windyPicker = null;
+    let pickerOpenedHandler = null;
+    let mapClickClosePickerHandler = null;
     let cleanupLayers = [];
     let vesselRefreshTimer = null;
 
@@ -282,12 +290,14 @@ function useWindyMap(containerRef, onVesselClick) {
 
           const map = windyAPI?.map;
           const store = windyAPI?.store;
+          const picker = windyAPI?.picker;
           if (!map) {
             setError("Windy map initialization failed.");
             return;
           }
 
           mapInstance = map;
+          windyPicker = picker || null;
           mapRef.current = map;
           map.options.minZoom = 1;
           map.options.maxZoom = 20;
@@ -297,6 +307,19 @@ function useWindyMap(containerRef, onVesselClick) {
             windyAPI?.overlays?.wind?.setMetric?.("km/h");
             windyAPI?.overlays?.rain?.setMetric?.("mm");
             store?.set?.("overlay", "wind");
+            // Keep wind overlay active but prevent Windy picker popup on map clicks.
+            store?.set?.("picker", false);
+          } catch {
+            // ignore
+          }
+
+          try {
+            picker?.close?.();
+            pickerOpenedHandler = () => picker?.close?.();
+            picker?.on?.("pickerOpened", pickerOpenedHandler);
+
+            mapClickClosePickerHandler = () => picker?.close?.();
+            map.on("click", mapClickClosePickerHandler);
           } catch {
             // ignore
           }
@@ -304,6 +327,7 @@ function useWindyMap(containerRef, onVesselClick) {
           const externalLayers = addExternalLayers(map, onVesselClick);
           cleanupLayers = externalLayers.layers;
           selectVesselRef.current = externalLayers.selectVessel || null;
+          clearVesselSelectionRef.current = externalLayers.clearSelection || null;
 
           if (externalLayers.vesselLayer?.refresh) {
             vesselRefreshTimer = setInterval(() => {
@@ -334,6 +358,7 @@ function useWindyMap(containerRef, onVesselClick) {
       historyLayerGroupRef.current = null;
       mapRef.current = null;
       selectVesselRef.current = null;
+      clearVesselSelectionRef.current = null;
       if (vesselRefreshTimer) {
         clearInterval(vesselRefreshTimer);
       }
@@ -344,13 +369,34 @@ function useWindyMap(containerRef, onVesselClick) {
           // ignore
         }
       });
+      if (pickerOpenedHandler) {
+        try {
+          windyPicker?.off?.("pickerOpened", pickerOpenedHandler);
+        } catch {
+          // ignore
+        }
+      }
+      if (mapClickClosePickerHandler) {
+        try {
+          mapInstance?.off?.("click", mapClickClosePickerHandler);
+        } catch {
+          // ignore
+        }
+      }
       if (containerRef.current) {
         containerRef.current.innerHTML = "";
       }
     };
   }, [clearVesselHistory, containerRef, onVesselClick]);
 
-  return { error, loadVesselHistory, clearVesselHistory, searchVessels, focusVessel };
+  return {
+    error,
+    loadVesselHistory,
+    clearVesselHistory,
+    searchVessels,
+    focusVessel,
+    clearVesselSelection,
+  };
 }
 
 export default useWindyMap;

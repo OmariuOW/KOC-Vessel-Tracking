@@ -139,10 +139,8 @@ function MapWithWindyLayer() {
     setDrawerOpen(true);
   }, []);
 
-  const { error, loadVesselHistory, clearVesselHistory, searchVessels, focusVessel } = useWindyMap(
-    windyContainerRef,
-    onVesselClick,
-  );
+  const { error, loadVesselHistory, clearVesselHistory, searchVessels, focusVessel, clearVesselSelection } =
+    useWindyMap(windyContainerRef, onVesselClick);
 
   const applyQuickRange = useCallback((minutesBack, rangeKey) => {
     const { from, to } = buildRelativeRange(minutesBack);
@@ -273,6 +271,12 @@ function MapWithWindyLayer() {
   }, [clearVesselHistory]);
 
   const vesselStatus = selectedVessel ? getVesselStatus(selectedVessel) : null;
+  const handleCloseDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    setSelectedVessel(null);
+    clearVesselSelection?.();
+  }, [clearVesselSelection]);
+
   const handleSearchSelect = useCallback(
     (value) => {
       setSearchValue(value);
@@ -382,7 +386,7 @@ function MapWithWindyLayer() {
       <Drawer
         anchor="bottom"
         open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+        onClose={handleCloseDrawer}
         PaperProps={{
           sx: {
             height: isMobile ? "64vh" : "58vh",
