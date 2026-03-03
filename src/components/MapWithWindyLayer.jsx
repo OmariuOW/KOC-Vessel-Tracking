@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Autocomplete,
@@ -17,8 +17,15 @@ import {
   useTheme,
 } from "@mui/material";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
+import RoomOutlinedIcon from "@mui/icons-material/RoomOutlined";
 import useWindyMap from "../hooks/useWindyMap";
-import { buildRelativeRange, formatTimestamp, vesselFields } from "../utils/vessel";
+import {
+  buildRelativeRange,
+  formatGeographicCoordinates,
+  formatTimestamp,
+  getVesselGeographicCoordinates,
+  vesselFields,
+} from "../utils/vessel";
 
 function ArrowSwatch({ fill, stroke }) {
   return (
@@ -271,6 +278,10 @@ function MapWithWindyLayer() {
   }, [clearVesselHistory]);
 
   const vesselStatus = selectedVessel ? getVesselStatus(selectedVessel) : null;
+  const vesselGeoCoordinates = useMemo(
+    () => getVesselGeographicCoordinates(selectedVessel),
+    [selectedVessel],
+  );
   const handleCloseDrawer = useCallback(() => {
     setDrawerOpen(false);
     setSelectedVessel(null);
@@ -425,6 +436,15 @@ function MapWithWindyLayer() {
                         Destination: {selectedVessel?.Destination || "-"}
                       </Typography>
                     </Stack>
+                    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.2 }}>
+                      <RoomOutlinedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
+                      <Typography
+                        variant="caption"
+                        sx={{ color: "text.secondary", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+                      >
+                        Coordinates (WGS84): {formatGeographicCoordinates(vesselGeoCoordinates)}
+                      </Typography>
+                    </Stack>
                   </Box>
                   <Stack
                     direction="row"
@@ -461,7 +481,16 @@ function MapWithWindyLayer() {
                   {vesselFields
                     .filter(
                       (field) =>
-                        !["Id", "Mmsi", "SpeedSymbology", "CreatedOn", "Name", "Destination"].includes(
+                        ![
+                          "Id",
+                          "Mmsi",
+                          "SpeedSymbology",
+                          "CreatedOn",
+                          "Name",
+                          "Destination",
+                          "Latitude",
+                          "Longitude",
+                        ].includes(
                           field,
                         ),
                     )
@@ -469,6 +498,12 @@ function MapWithWindyLayer() {
                     let value = selectedVessel[field];
                     if (field === "Timestamp" || field === "CreatedOn") {
                       value = formatTimestamp(value);
+                    }
+                    if (field === "IsKOC") {
+                      const normalized = Number(value);
+                      if (Number.isFinite(normalized)) {
+                        value = normalized === 1 ? "Yes" : "No";
+                      }
                     }
                     if (value === null || value === undefined || value === "") {
                       value = "-";

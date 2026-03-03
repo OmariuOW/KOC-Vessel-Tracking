@@ -23,6 +23,44 @@ function useWindyMap(containerRef, onVesselClick) {
   const historyAbortControllerRef = useRef(null);
   const selectVesselRef = useRef(null);
   const clearVesselSelectionRef = useRef(null);
+  const searchPinLayerRef = useRef(null);
+
+  const clearSearchPin = useCallback(() => {
+    if (!searchPinLayerRef.current) {
+      return;
+    }
+    try {
+      mapRef.current?.removeLayer?.(searchPinLayerRef.current);
+    } catch {
+      // ignore
+    }
+    searchPinLayerRef.current = null;
+  }, []);
+
+  const placeSearchPin = useCallback(
+    (lat, lon) => {
+      const map = mapRef.current;
+      const L = window?.L;
+      if (!map || !L || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return;
+      }
+
+      clearSearchPin();
+
+      const hasSelectionPane = !!map.getPane?.("koc-vessel-selection-pane");
+      const marker = L.circleMarker([lat, lon], {
+        ...(hasSelectionPane ? { pane: "koc-vessel-selection-pane" } : {}),
+        radius: 9,
+        color: "#0b0d12",
+        weight: 3,
+        fillColor: "#29b6f6",
+        fillOpacity: 0.9,
+      }).addTo(map);
+      marker.bringToFront?.();
+      searchPinLayerRef.current = marker;
+    },
+    [clearSearchPin],
+  );
 
   const clearVesselHistory = useCallback(() => {
     historyRequestSeqRef.current += 1;
@@ -232,11 +270,13 @@ function useWindyMap(containerRef, onVesselClick) {
       const map = mapRef.current;
       const selected = selectVesselRef.current?.(vessel, { openDetails: true, zoomTo: true });
       if (selected) {
+        clearSearchPin();
         return;
       }
 
       const point = vessel?.__point;
       if (map && point && Number.isFinite(point.lat) && Number.isFinite(point.lon)) {
+        placeSearchPin(point.lat, point.lon);
         map.flyTo([point.lat, point.lon], Math.max(map.getZoom(), 9), { duration: 0.7 });
       }
 
@@ -248,12 +288,13 @@ function useWindyMap(containerRef, onVesselClick) {
         },
       });
     },
-    [onVesselClick],
+    [clearSearchPin, onVesselClick, placeSearchPin],
   );
 
   const clearVesselSelection = useCallback(() => {
     clearVesselSelectionRef.current?.();
-  }, []);
+    clearSearchPin();
+  }, [clearSearchPin]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -355,10 +396,12 @@ function useWindyMap(containerRef, onVesselClick) {
     return () => {
       isCancelled = true;
       clearVesselHistory();
+      clearSearchPin();
       historyLayerGroupRef.current = null;
       mapRef.current = null;
       selectVesselRef.current = null;
       clearVesselSelectionRef.current = null;
+      searchPinLayerRef.current = null;
       if (vesselRefreshTimer) {
         clearInterval(vesselRefreshTimer);
       }
@@ -387,7 +430,7 @@ function useWindyMap(containerRef, onVesselClick) {
         containerRef.current.innerHTML = "";
       }
     };
-  }, [clearVesselHistory, containerRef, onVesselClick]);
+  }, [clearSearchPin, clearVesselHistory, containerRef, onVesselClick]);
 
   return {
     error,

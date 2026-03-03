@@ -88,10 +88,11 @@ function extractLayerSymbolPreview(layer) {
   return null;
 }
 
-function vesselToDetailsPayload(properties, symbolPreview = null) {
+function vesselToDetailsPayload(properties, symbolPreview = null, geoPoint = null) {
   return {
     ...properties,
     __symbolPreview: symbolPreview,
+    __geo: geoPoint,
     Point: {
       X: properties?.Longitude ?? null,
       Y: properties?.Latitude ?? null,
@@ -152,7 +153,15 @@ export function addExternalLayers(map, onVesselClick) {
   };
 
   const notifyVesselClick = (properties, layer = null) => {
-    onVesselClick?.(vesselToDetailsPayload(properties || {}, extractLayerSymbolPreview(layer)));
+    const latlng = layer?.getLatLng?.();
+    const geoPoint =
+      latlng && Number.isFinite(latlng.lat) && Number.isFinite(latlng.lng)
+        ? { lat: latlng.lat, lon: latlng.lng }
+        : null;
+
+    onVesselClick?.(
+      vesselToDetailsPayload(properties || {}, extractLayerSymbolPreview(layer), geoPoint),
+    );
   };
 
   try {
