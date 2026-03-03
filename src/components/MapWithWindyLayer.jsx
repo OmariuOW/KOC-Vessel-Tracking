@@ -28,6 +28,44 @@ function ArrowSwatch({ fill, stroke }) {
   );
 }
 
+function VesselSymbolPreview({ vessel, vesselStatus }) {
+  const preview = vessel?.__symbolPreview;
+  if (preview?.type === "img" && preview?.src) {
+    return (
+      <Box
+        component="img"
+        src={preview.src}
+        alt="Vessel symbol"
+        sx={{ width: 20, height: 20, objectFit: "contain", display: "block" }}
+      />
+    );
+  }
+
+  if (preview?.type === "html" && preview?.html) {
+    return (
+      <Box
+        sx={{
+          width: 20,
+          height: 20,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          "& img, & svg": {
+            width: "20px !important",
+            height: "20px !important",
+            maxWidth: 20,
+            maxHeight: 20,
+            display: "block",
+          },
+        }}
+        dangerouslySetInnerHTML={{ __html: preview.html }}
+      />
+    );
+  }
+
+  return <ArrowSwatch fill={vesselStatus.fill} stroke={vesselStatus.stroke} />;
+}
+
 function getVesselStatus(vessel) {
   const speedSymbology = String(vessel?.SpeedSymbology || "").toLowerCase();
   const navstat = Number(vessel?.Navstat || 0);
@@ -342,13 +380,17 @@ function MapWithWindyLayer() {
       <div id="windy" className="windy-map-canvas" ref={windyContainerRef} />
 
       <Drawer
-        anchor={isMobile ? "bottom" : "right"}
+        anchor="bottom"
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         PaperProps={{
-          sx: isMobile
-            ? { height: "58vh", borderTopLeftRadius: 12, borderTopRightRadius: 12 }
-            : { width: 420 },
+          sx: {
+            height: isMobile ? "64vh" : "58vh",
+            borderTopLeftRadius: 12,
+            borderTopRightRadius: 12,
+            maxWidth: isMobile ? "100%" : 760,
+            mx: "auto",
+          },
         }}
       >
         <Box sx={{ p: 2, overflowY: "auto", height: "100%" }}>
@@ -391,7 +433,7 @@ function MapWithWindyLayer() {
                       flexShrink: 0,
                     }}
                   >
-                    <ArrowSwatch fill={vesselStatus.fill} stroke={vesselStatus.stroke} />
+                    <VesselSymbolPreview vessel={selectedVessel} vesselStatus={vesselStatus} />
                     <Typography variant="caption" sx={{ fontWeight: 700 }}>
                       {vesselStatus.label}
                     </Typography>
@@ -413,7 +455,12 @@ function MapWithWindyLayer() {
               {activeTab === 0 ? (
                 <Stack spacing={1}>
                   {vesselFields
-                    .filter((field) => !["Id", "Mmsi", "SpeedSymbology", "CreatedOn"].includes(field))
+                    .filter(
+                      (field) =>
+                        !["Id", "Mmsi", "SpeedSymbology", "CreatedOn", "Name", "Destination"].includes(
+                          field,
+                        ),
+                    )
                     .map((field) => {
                     let value = selectedVessel[field];
                     if (field === "Timestamp" || field === "CreatedOn") {
@@ -428,20 +475,6 @@ function MapWithWindyLayer() {
                       </Typography>
                     );
                     })}
-
-                  <Divider sx={{ my: 1 }} />
-                  <Typography variant="body2">
-                    <strong>Point X:</strong>{" "}
-                    {selectedVessel?.Point?.X !== null && selectedVessel?.Point?.X !== undefined
-                      ? String(selectedVessel.Point.X)
-                      : "-"}
-                  </Typography>
-                  <Typography variant="body2">
-                    <strong>Point Y:</strong>{" "}
-                    {selectedVessel?.Point?.Y !== null && selectedVessel?.Point?.Y !== undefined
-                      ? String(selectedVessel.Point.Y)
-                      : "-"}
-                  </Typography>
                 </Stack>
               ) : (
                 <Stack spacing={1}>

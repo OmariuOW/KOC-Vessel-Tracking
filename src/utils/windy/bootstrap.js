@@ -18,13 +18,17 @@ export const CONFIG = {
   maritimeWmsUrl:
     "https://geoportal.kockw.com/itsmrtime/rest/services/OffShore/OffShore/MapServer/exts/MaritimeChartService/WMSServer",
   vesselsFeatureLayerUrl:
-    "https://services1.arcgis.com/TTvncVdUSWQb0dKy/ArcGIS/rest/services/Vessel/FeatureServer/0",
+    "https://gis.openware.com.kw/server/rest/services/KOC/Vessel/MapServer/0",
 };
 
 export const WINDY_BOOT_URL = "https://api.windy.com/assets/map-forecast/libBoot.js";
 export const LEAFLET_JS_URL = "https://embed.windy.com/js/leaflet140_patched_tileLayer.v17.js";
 export const LEAFLET_CSS_URL = "https://unpkg.com/leaflet@1.4.0/dist/leaflet.css";
+export const LEAFLET_SHAPE_MARKERS_URL =
+  "https://unpkg.com/leaflet-shape-markers@1.0.6/dist/leaflet-shape-markers.js";
 export const ESRI_LEAFLET_URL = "https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js";
+export const ESRI_LEAFLET_RENDERERS_URL =
+  "https://unpkg.com/esri-leaflet-renderers@3.0.1/dist/esri-leaflet-renderers.js";
 export const VESSEL_REFRESH_INTERVAL_MINUTES = 1;
 export const VESSEL_HISTORY_API_URL = "https://dev.openware.com.kw/KOC/Marine/api/vesselhistory";
 
@@ -68,7 +72,9 @@ export async function ensureLeaflet14() {
   }
 
   removeScript("leaflet-js-lib");
+  removeScript("leaflet-shape-markers-lib");
   removeScript("esri-leaflet-lib");
+  removeScript("esri-leaflet-renderers-lib");
   removeScript("windy-libboot");
   resetLeafletGlobals();
 
@@ -91,5 +97,37 @@ export async function ensureEsriLeaflet() {
 
   if (!window?.L?.esri) {
     throw new Error("Failed to initialize Esri Leaflet.");
+  }
+}
+
+export async function ensureLeafletShapeMarkers() {
+  if (window?.L?.shapeMarker) {
+    return;
+  }
+
+  removeScript("leaflet-shape-markers-lib");
+  await loadScript(
+    "leaflet-shape-markers-lib",
+    `${LEAFLET_SHAPE_MARKERS_URL}?v=${Date.now()}`,
+  );
+
+  if (!window?.L?.shapeMarker) {
+    throw new Error("Failed to initialize Leaflet Shape Markers.");
+  }
+}
+
+export async function ensureEsriLeafletRenderers() {
+  if (window?.L?.esri?.Renderers) {
+    return;
+  }
+
+  removeScript("esri-leaflet-renderers-lib");
+  await loadScript(
+    "esri-leaflet-renderers-lib",
+    `${ESRI_LEAFLET_RENDERERS_URL}?v=${Date.now()}`,
+  );
+
+  if (!window?.L?.esri?.Renderers) {
+    throw new Error("Failed to initialize Esri Leaflet Renderers.");
   }
 }

@@ -7,6 +7,8 @@ import {
   WINDY_BOOT_URL,
   WINDY_OPTIONS,
   ensureEsriLeaflet,
+  ensureEsriLeafletRenderers,
+  ensureLeafletShapeMarkers,
   ensureLeaflet14,
   getWindyInitFn,
 } from "../utils/windy/bootstrap";
@@ -164,12 +166,12 @@ function useWindyMap(containerRef, onVesselClick) {
     }
 
     const escaped = term.replace(/'/g, "''");
-    const numeric = /^\d+$/.test(term);
+    const numeric = /^\d+(\.\d+)?$/.test(term);
     const whereParts = [`UPPER(Name) LIKE '%${escaped.toUpperCase()}%'`];
 
     if (numeric) {
-      whereParts.push(`Mmsi LIKE '%${escaped}%'`);
-      whereParts.push(`Imo LIKE '%${escaped}%'`);
+      whereParts.push(`Mmsi = ${escaped}`);
+      whereParts.push(`Imo = ${escaped}`);
     }
 
     const url = new URL(`${CONFIG.vesselsFeatureLayerUrl}/query`);
@@ -261,6 +263,8 @@ function useWindyMap(containerRef, onVesselClick) {
         await ensureLeaflet14();
         await loadScript("windy-libboot", `${WINDY_BOOT_URL}?v=${Date.now()}`);
         await ensureEsriLeaflet();
+        await ensureLeafletShapeMarkers();
+        await ensureEsriLeafletRenderers();
 
         if (isCancelled) {
           return;
