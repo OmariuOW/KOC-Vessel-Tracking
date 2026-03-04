@@ -10,6 +10,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
+      base: "/kocvesseltracking/",
+      scope: "/kocvesseltracking/",
       registerType: "autoUpdate",
       includeAssets: [
         "KOC.png",
@@ -18,6 +20,7 @@ export default defineConfig({
         "koc-512x512.png",
       ],
       manifest: {
+        id: "/kocvesseltracking/",
         name: "KOC Marine Tracker",
         short_name: "KOC Marine",
         description: "KOC Marine Tracker with live vessel map and history.",
@@ -51,7 +54,12 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
-        navigateFallback: "index.html",
+        navigateFallback: "/kocvesseltracking/index.html",
+        navigateFallbackDenylist: [
+          /^\/kocvesseltracking\/assets\/.*/i,
+          /^\/kocvesseltracking\/(sw\.js|workbox-.*\.js)$/i,
+          /^\/api\/.*/i,
+        ],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/services\.arcgisonline\.com\/.*/i,
