@@ -3,15 +3,15 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
-  base: "/kocvesseltracking/",
+  base: "/koc/kocvesseltracking/",
   build: {
-    outDir: "kocvesseltracking",
+    outDir: "koc/kocvesseltracking",
   },
   plugins: [
     react(),
     VitePWA({
-      base: "/kocvesseltracking/",
-      scope: "/kocvesseltracking/",
+      base: "/koc/kocvesseltracking/",
+      scope: "/koc/kocvesseltracking/",
       registerType: "autoUpdate",
       includeAssets: [
         "KOC.png",
@@ -20,7 +20,7 @@ export default defineConfig({
         "koc-512x512.png",
       ],
       manifest: {
-        id: "/kocvesseltracking/",
+        id: "/koc/kocvesseltracking/",
         name: "KOC Marine Tracker",
         short_name: "KOC Marine",
         description: "KOC Marine Tracker with live vessel map and history.",
@@ -28,8 +28,8 @@ export default defineConfig({
         background_color: "#eff4fb",
         display: "standalone",
         orientation: "portrait",
-        scope: "/kocvesseltracking/",
-        start_url: "/kocvesseltracking/",
+        scope: "/koc/kocvesseltracking/",
+        start_url: "/koc/kocvesseltracking/",
         icons: [
           {
             src: "koc-192x192.png",
@@ -54,10 +54,10 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
-        navigateFallback: "/kocvesseltracking/index.html",
+        navigateFallback: "/koc/kocvesseltracking/index.html",
         navigateFallbackDenylist: [
-          /^\/kocvesseltracking\/assets\/.*/i,
-          /^\/kocvesseltracking\/(sw\.js|workbox-.*\.js)$/i,
+          /^\/koc\/kocvesseltracking\/assets\/.*/i,
+          /^\/koc\/kocvesseltracking\/(sw\.js|workbox-.*\.js)$/i,
           /^\/api\/.*/i,
         ],
         runtimeCaching: [

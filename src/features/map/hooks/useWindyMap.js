@@ -91,6 +91,7 @@ function flyToWithTopOffset(map, lat, lon, zoom, options = {}) {
 
 function useWindyMap(containerRef, onVesselClick) {
   const [error, setError] = useState("");
+  const [isMapReady, setIsMapReady] = useState(false);
   const mapRef = useRef(null);
   const historyLayerGroupRef = useRef(null);
   const historyRequestSeqRef = useRef(0);
@@ -101,6 +102,8 @@ function useWindyMap(containerRef, onVesselClick) {
   const setLayerVisibilityRef = useRef(null);
   const getLayerVisibilityRef = useRef(null);
   const pendingLayerVisibilityRef = useRef({});
+  const setVesselWhereClauseRef = useRef(null);
+  const pendingVesselWhereClauseRef = useRef("1=1");
 
   const clearSearchPin = useCallback(() => {
     if (!searchPinLayerRef.current) {
@@ -457,6 +460,15 @@ function useWindyMap(containerRef, onVesselClick) {
     return getLayerVisibilityRef.current?.(layerKey) || false;
   }, []);
 
+  const setVesselWhereClause = useCallback((whereClause) => {
+    const normalizedWhere =
+      typeof whereClause === "string" && whereClause.trim()
+        ? whereClause.trim()
+        : "1=1";
+    pendingVesselWhereClauseRef.current = normalizedWhere;
+    return setVesselWhereClauseRef.current?.(normalizedWhere) || false;
+  }, []);
+
   useEffect(() => {
     let isCancelled = false;
     let mapInstance = null;
@@ -469,6 +481,7 @@ function useWindyMap(containerRef, onVesselClick) {
     const init = async () => {
       try {
         setError("");
+        setIsMapReady(false);
         await loadStylesheet("leaflet-css-lib", LEAFLET_CSS_URL);
         await ensureLeaflet14();
         await loadScript("windy-libboot", `${WINDY_BOOT_URL}?v=${Date.now()}`);
@@ -496,6 +509,7 @@ function useWindyMap(containerRef, onVesselClick) {
           const picker = windyAPI?.picker;
           if (!map) {
             setError("Windy map initialization failed.");
+            setIsMapReady(false);
             return;
           }
 
@@ -533,10 +547,13 @@ function useWindyMap(containerRef, onVesselClick) {
           clearVesselSelectionRef.current = externalLayers.clearSelection || null;
           setLayerVisibilityRef.current = externalLayers.setLayerVisibility || null;
           getLayerVisibilityRef.current = externalLayers.getLayerVisibility || null;
+          setVesselWhereClauseRef.current = externalLayers.setVesselWhereClause || null;
 
           Object.entries(pendingLayerVisibilityRef.current).forEach(([key, value]) => {
             setLayerVisibilityRef.current?.(key, value);
           });
+          setVesselWhereClauseRef.current?.(pendingVesselWhereClauseRef.current);
+          setIsMapReady(true);
 
           if (externalLayers.vesselLayer?.refresh) {
             vesselRefreshTimer = setInterval(() => {
@@ -553,6 +570,7 @@ function useWindyMap(containerRef, onVesselClick) {
       } catch (initError) {
         if (!isCancelled) {
           setError(initError.message || "Unable to initialize Windy map.");
+          setIsMapReady(false);
         }
       }
     };
@@ -565,12 +583,14 @@ function useWindyMap(containerRef, onVesselClick) {
       isCancelled = true;
       clearVesselHistory();
       clearSearchPin();
+      setIsMapReady(false);
       historyLayerGroupRef.current = null;
       mapRef.current = null;
       selectVesselRef.current = null;
       clearVesselSelectionRef.current = null;
       setLayerVisibilityRef.current = null;
       getLayerVisibilityRef.current = null;
+      setVesselWhereClauseRef.current = null;
       searchPinLayerRef.current = null;
       if (vesselRefreshTimer) {
         clearInterval(vesselRefreshTimer);
@@ -604,6 +624,7 @@ function useWindyMap(containerRef, onVesselClick) {
 
   return {
     error,
+    isMapReady,
     loadVesselHistory,
     clearVesselHistory,
     searchVessels,
@@ -611,6 +632,7 @@ function useWindyMap(containerRef, onVesselClick) {
     clearVesselSelection,
     setExternalLayerVisibility,
     getExternalLayerVisibility,
+    setVesselWhereClause,
   };
 }
 

@@ -110,6 +110,7 @@ export function addExternalLayers(map, onVesselClick) {
       clearSelection: null,
       setLayerVisibility: null,
       getLayerVisibility: null,
+      setVesselWhereClause: null,
     };
   }
 
@@ -171,6 +172,27 @@ export function addExternalLayers(map, onVesselClick) {
     }
 
     return map.hasLayer?.(layer) || false;
+  };
+
+  const setVesselWhereClause = (whereClause) => {
+    if (!vesselLayer) {
+      return false;
+    }
+
+    const normalizedWhere =
+      typeof whereClause === "string" && whereClause.trim()
+        ? whereClause.trim()
+        : "1=1";
+
+    try {
+      vesselLayer.setWhere?.(normalizedWhere);
+      vesselLayer.redraw?.();
+      vesselLayer.refresh?.();
+      map.invalidateSize?.();
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const clearSelection = () => {
@@ -353,5 +375,6 @@ export function addExternalLayers(map, onVesselClick) {
     clearSelection,
     setLayerVisibility,
     getLayerVisibility,
+    setVesselWhereClause,
   };
 }

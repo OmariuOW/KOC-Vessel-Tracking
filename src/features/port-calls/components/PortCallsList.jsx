@@ -19,6 +19,8 @@ import {
 } from "@mui/material";
 import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
+import ExpandLessOutlinedIcon from "@mui/icons-material/ExpandLessOutlined";
+import ExpandMoreOutlinedIcon from "@mui/icons-material/ExpandMoreOutlined";
 import { List } from "react-window";
 import { authenticatedFetch, getStoredAuth } from "../../../utils/auth";
 import PortCallRow from "./PortCallRow";
@@ -45,6 +47,7 @@ function PortCallsList() {
   const [eventFilter, setEventFilter] = useState(EVENT_FILTER_TABS.ALL);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPort, setSelectedPort] = useState("all");
+  const [filtersVisible, setFiltersVisible] = useState(true);
 
   const loadPortCalls = useCallback(async () => {
     setLoading(true);
@@ -220,24 +223,43 @@ function PortCallsList() {
           <Typography variant="h6" sx={{ lineHeight: 1.2 }}>
             Port Calls
           </Typography>
-          <Tooltip title="Refresh">
-            <span>
-              <IconButton
+          <Stack direction="row" alignItems="center" spacing={0.4}>
+            {!loading && !error ? (
+              <Button
                 size="small"
-                onClick={loadPortCalls}
-                disabled={loading}
-                aria-label="Refresh port calls"
-                sx={{ mr: "10px" }}
+                variant="outlined"
+                onClick={() => setFiltersVisible((previous) => !previous)}
+                startIcon={
+                  filtersVisible ? (
+                    <ExpandLessOutlinedIcon fontSize="small" />
+                  ) : (
+                    <ExpandMoreOutlinedIcon fontSize="small" />
+                  )
+                }
+                sx={{ textTransform: "none", minWidth: 120 }}
               >
-                <RefreshOutlinedIcon fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
+                {filtersVisible ? "Hide Filters" : "Show Filters"}
+              </Button>
+            ) : null}
+            <Tooltip title="Refresh">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={loadPortCalls}
+                  disabled={loading}
+                  aria-label="Refresh port calls"
+                  sx={{ mr: "10px" }}
+                >
+                  <RefreshOutlinedIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </Stack>
         </Stack>
 
         <Divider />
 
-        {!loading && !error ? (
+        {!loading && !error && filtersVisible ? (
           <>
             <Tabs
               value={eventFilter}
