@@ -2,8 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
 import { registerSW } from "virtual:pwa-register";
-import App from "./App";
-import "./App.css";
+import App from "./app/App";
+import "./app/App.css";
 
 if (import.meta.env.PROD) {
   registerSW({
