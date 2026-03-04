@@ -103,7 +103,14 @@ function vesselToDetailsPayload(properties, symbolPreview = null, geoPoint = nul
 export function addExternalLayers(map, onVesselClick) {
   const { L } = window;
   if (!L?.esri) {
-    return { layers: [], vesselLayer: null, selectVessel: null, clearSelection: null };
+    return {
+      layers: [],
+      vesselLayer: null,
+      selectVessel: null,
+      clearSelection: null,
+      setLayerVisibility: null,
+      getLayerVisibility: null,
+    };
   }
 
   // Keep vessel symbols above Windy/weather overlays.
@@ -119,10 +126,52 @@ export function addExternalLayers(map, onVesselClick) {
   }
 
   const layers = [];
+  const layerRegistry = {
+    imagery: null,
+    basemap: null,
+    vessels: null,
+    rigs: null,
+    offshore: null,
+    nauticalCharts: null,
+  };
   let vesselLayer = null;
   let selectedLayer = null;
   let selectedHaloLayer = null;
   let selectVessel = null;
+
+  const registerLayer = (key, layer) => {
+    if (!key || !layer) {
+      return;
+    }
+    layerRegistry[key] = layer;
+    layers.push(layer);
+  };
+
+  const getLayerVisibility = (layerKey) => {
+    const layer = layerRegistry[layerKey];
+    if (!layer || !map?.hasLayer) {
+      return false;
+    }
+    return map.hasLayer(layer);
+  };
+
+  const setLayerVisibility = (layerKey, isVisible) => {
+    const layer = layerRegistry[layerKey];
+    if (!layer || !map) {
+      return false;
+    }
+
+    const shouldShow = Boolean(isVisible);
+    const currentlyShown = map.hasLayer?.(layer);
+
+    if (shouldShow && !currentlyShown) {
+      layer.addTo?.(map);
+    } else if (!shouldShow && currentlyShown) {
+      map.removeLayer?.(layer);
+    }
+
+    return map.hasLayer?.(layer) || false;
+  };
 
   const clearSelection = () => {
     if (selectedHaloLayer) {
@@ -175,7 +224,7 @@ export function addExternalLayers(map, onVesselClick) {
       opacity: 0.9,
       maxZoom: 19,
     }).addTo(map);
-    layers.push(imagery);
+    registerLayer("imagery", imagery);
   } catch {
     // ignore
   }
@@ -189,7 +238,7 @@ export function addExternalLayers(map, onVesselClick) {
         layers: [24, 26],
       })
       .addTo(map);
-    layers.push(basemap);
+    registerLayer("basemap", basemap);
   } catch {
     // ignore
   }
@@ -251,7 +300,7 @@ export function addExternalLayers(map, onVesselClick) {
       return false;
     };
 
-    layers.push(vesselLayer);
+    registerLayer("vessels", vesselLayer);
   } catch {
     // ignore
   }
@@ -265,7 +314,7 @@ export function addExternalLayers(map, onVesselClick) {
         layers: [0],
       })
       .addTo(map);
-    layers.push(rigsLayer);
+    registerLayer("rigs", rigsLayer);
   } catch {
     // ignore
   }
@@ -278,23 +327,31 @@ export function addExternalLayers(map, onVesselClick) {
         layers: [0, 1, 2],
       })
       .addTo(map);
-    layers.push(offshoreLayers);
+    registerLayer("offshore", offshoreLayers);
   } catch {
     // ignore
   }
 
   try {
-    const maritimeLayer = L.tileLayer
+    const nauticalChartsLayer = L.tileLayer
       .wms(CONFIG.maritimeWmsUrl, {
         format: "image/png",
         transparent: true,
         opacity: 0.7,
+        attribution: "KOC Maritime Charts",
       })
       .addTo(map);
-    layers.push(maritimeLayer);
+    registerLayer("nauticalCharts", nauticalChartsLayer);
   } catch {
     // ignore
   }
 
-  return { layers, vesselLayer, selectVessel, clearSelection };
+  return {
+    layers,
+    vesselLayer,
+    selectVessel,
+    clearSelection,
+    setLayerVisibility,
+    getLayerVisibility,
+  };
 }

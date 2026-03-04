@@ -8,7 +8,9 @@ import {
   CircularProgress,
   Divider,
   Drawer,
+  FormControlLabel,
   Stack,
+  Switch,
   Tab,
   Tabs,
   TextField,
@@ -286,6 +288,7 @@ function MapWithWindyLayer() {
   const [searchOptions, setSearchOptions] = useState([]);
   const [searchValue, setSearchValue] = useState(null);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [nauticalChartsEnabled, setNauticalChartsEnabled] = useState(true);
   const compactButtonSx = {
     minHeight: 28,
     px: 1.2,
@@ -308,6 +311,7 @@ function MapWithWindyLayer() {
     searchVessels,
     focusVessel,
     clearVesselSelection,
+    setExternalLayerVisibility,
   } = useWindyMap(windyContainerRef, onVesselClick);
 
   const applyQuickRange = useCallback((minutesBack, rangeKey) => {
@@ -440,6 +444,11 @@ function MapWithWindyLayer() {
     setHistoryMessage("Track cleared.");
   }, [clearVesselHistory]);
 
+  const handleSearchClear = useCallback(() => {
+    clearVesselHistory();
+    setHistoryMessage("");
+  }, [clearVesselHistory]);
+
   const vesselStatus = selectedVessel ? getVesselStatus(selectedVessel) : null;
   const vesselGeoCoordinates = useMemo(
     () => getVesselGeographicCoordinates(selectedVessel),
@@ -475,6 +484,7 @@ function MapWithWindyLayer() {
     (value) => {
       setSearchValue(value);
       if (!value) {
+        handleSearchClear();
         return;
       }
       setSelectedVessel({
@@ -488,7 +498,15 @@ function MapWithWindyLayer() {
       setDrawerOpen(true);
       focusVessel(value);
     },
-    [focusVessel],
+    [focusVessel, handleSearchClear],
+  );
+
+  const handleNauticalChartsToggle = useCallback(
+    (_event, checked) => {
+      setNauticalChartsEnabled(checked);
+      setExternalLayerVisibility("nauticalCharts", checked);
+    },
+    [setExternalLayerVisibility],
   );
 
   return (
@@ -523,6 +541,9 @@ function MapWithWindyLayer() {
           inputValue={searchInput}
           onInputChange={(_event, newInput) => {
             setSearchInput(newInput);
+            if (!String(newInput || "").trim()) {
+              handleSearchClear();
+            }
           }}
           onChange={(_event, value) => handleSearchSelect(value)}
           isOptionEqualToValue={(option, value) =>
@@ -596,6 +617,41 @@ function MapWithWindyLayer() {
               }}
             />
           )}
+        />
+      </Box>
+
+      <Box
+        sx={{
+          position: "absolute",
+          top: isMobile ? 64 : 74,
+          right: isMobile ? 10 : 14,
+          zIndex: 1000000,
+          px: 1.1,
+          py: 0.15,
+          borderRadius: 1.5,
+          bgcolor: "rgba(255,255,255,0.95)",
+          border: "1px solid",
+          borderColor: "divider",
+          boxShadow: "0 5px 12px rgba(0,0,0,0.14)",
+          pointerEvents: "auto",
+        }}
+      >
+        <FormControlLabel
+          sx={{
+            m: 0,
+            "& .MuiFormControlLabel-label": {
+              fontSize: isMobile ? "0.72rem" : "0.78rem",
+              fontWeight: 600,
+            },
+          }}
+          label="Nautical Charts"
+          control={
+            <Switch
+              size="small"
+              checked={nauticalChartsEnabled}
+              onChange={handleNauticalChartsToggle}
+            />
+          }
         />
       </Box>
 

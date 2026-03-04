@@ -24,6 +24,40 @@ const MIN_VISIBLE_TOP_PX = 80;
 const MIN_VISIBLE_BOTTOM_PX = 120;
 const HISTORY_BOTTOM_PADDING_RATIO = 0.3;
 
+function getHistoryPointLat(point) {
+  return Number(point?.lat ?? point?.Lat);
+}
+
+function getHistoryPointLon(point) {
+  return Number(point?.lon ?? point?.Lon);
+}
+
+function getHistoryPointTimestamp(point) {
+  return point?.timestamp ?? point?.Timestamp ?? null;
+}
+
+function toEpochMillis(value) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const numericValue = Number(value);
+  if (Number.isFinite(numericValue)) {
+    return numericValue > 1e12 ? numericValue : numericValue * 1000;
+  }
+
+  const parsed = Date.parse(String(value));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function formatHistoryTimestamp(value) {
+  const epoch = toEpochMillis(value);
+  if (epoch === null) {
+    return null;
+  }
+  return new Date(epoch).toLocaleString();
+}
+
 function getVesselPoint(vessel) {
   const lat = Number(vessel?.__point?.lat ?? vessel?.Latitude ?? vessel?.Point?.Y);
   const lon = Number(vessel?.__point?.lon ?? vessel?.Longitude ?? vessel?.Point?.X);
@@ -64,6 +98,9 @@ function useWindyMap(containerRef, onVesselClick) {
   const selectVesselRef = useRef(null);
   const clearVesselSelectionRef = useRef(null);
   const searchPinLayerRef = useRef(null);
+  const setLayerVisibilityRef = useRef(null);
+  const getLayerVisibilityRef = useRef(null);
+  const pendingLayerVisibilityRef = useRef({});
 
   const clearSearchPin = useCallback(() => {
     if (!searchPinLayerRef.current) {
@@ -123,14 +160,34 @@ function useWindyMap(containerRef, onVesselClick) {
     historyGroup.clearLayers();
 
     const orderedPoints = [...(historyPoints || [])]
-      .filter((point) => Number.isFinite(Number(point?.lat)) && Number.isFinite(Number(point?.lon)))
+      .filter((point) => {
+        const lat = getHistoryPointLat(point);
+        const lon = getHistoryPointLon(point);
+        return Number.isFinite(lat) && Number.isFinite(lon);
+      })
+      .map((point, index) => ({
+        point,
+        index,
+        epoch: toEpochMillis(getHistoryPointTimestamp(point)),
+      }))
       .sort((a, b) => {
-        const ta = Number(a?.timestamp || 0);
-        const tb = Number(b?.timestamp || 0);
-        return ta - tb;
+        if (a.epoch === null && b.epoch === null) {
+          return a.index - b.index;
+        }
+        if (a.epoch === null) {
+          return 1;
+        }
+        if (b.epoch === null) {
+          return -1;
+        }
+        return a.epoch - b.epoch;
       });
 
-    const latlngs = orderedPoints.map((point) => [Number(point.lat), Number(point.lon)]);
+    const orderedHistoryPoints = orderedPoints.map((entry) => entry.point);
+    const latlngs = orderedHistoryPoints.map((point) => [
+      getHistoryPointLat(point),
+      getHistoryPointLon(point),
+    ]);
 
     if (latlngs.length === 0) {
       return { count: 0 };
@@ -154,7 +211,11 @@ function useWindyMap(containerRef, onVesselClick) {
       path.bringToFront?.();
 
       if (L.polylineDecorator && L.Symbol?.arrowHead) {
-        const masterTrail = path;
+        const masterTrail = L.polyline([...latlngs].reverse(), {
+          opacity: 0,
+          weight: 0,
+          interactive: false,
+        }).addTo(historyGroup);
         const historyDecorator = L.polylineDecorator(masterTrail, {
           patterns: [
             {
@@ -175,15 +236,14 @@ function useWindyMap(containerRef, onVesselClick) {
       }
     }
 
-    const firstPoint = orderedPoints[0];
-    const lastPoint = orderedPoints[orderedPoints.length - 1];
+    const firstPoint = orderedHistoryPoints[0];
+    const lastPoint = orderedHistoryPoints[orderedHistoryPoints.length - 1];
 
-    const startTimestamp = firstPoint?.timestamp
-      ? new Date(firstPoint.timestamp).toLocaleString()
-      : "Start";
-    const endTimestamp = lastPoint?.timestamp
-      ? new Date(lastPoint.timestamp).toLocaleString()
-      : "End";
+    const startTimestampRaw = getHistoryPointTimestamp(firstPoint);
+    const endTimestampRaw = getHistoryPointTimestamp(lastPoint);
+
+    const startTimestamp = formatHistoryTimestamp(startTimestampRaw) || "Start";
+    const endTimestamp = formatHistoryTimestamp(endTimestampRaw) || "End";
 
     L.circleMarker(latlngs[0], {
       radius: 7,
@@ -382,6 +442,21 @@ function useWindyMap(containerRef, onVesselClick) {
     clearSearchPin();
   }, [clearSearchPin]);
 
+  const setExternalLayerVisibility = useCallback((layerKey, isVisible) => {
+    if (!layerKey) {
+      return false;
+    }
+    pendingLayerVisibilityRef.current[layerKey] = Boolean(isVisible);
+    return setLayerVisibilityRef.current?.(layerKey, isVisible) || false;
+  }, []);
+
+  const getExternalLayerVisibility = useCallback((layerKey) => {
+    if (!layerKey) {
+      return false;
+    }
+    return getLayerVisibilityRef.current?.(layerKey) || false;
+  }, []);
+
   useEffect(() => {
     let isCancelled = false;
     let mapInstance = null;
@@ -456,6 +531,12 @@ function useWindyMap(containerRef, onVesselClick) {
           cleanupLayers = externalLayers.layers;
           selectVesselRef.current = externalLayers.selectVessel || null;
           clearVesselSelectionRef.current = externalLayers.clearSelection || null;
+          setLayerVisibilityRef.current = externalLayers.setLayerVisibility || null;
+          getLayerVisibilityRef.current = externalLayers.getLayerVisibility || null;
+
+          Object.entries(pendingLayerVisibilityRef.current).forEach(([key, value]) => {
+            setLayerVisibilityRef.current?.(key, value);
+          });
 
           if (externalLayers.vesselLayer?.refresh) {
             vesselRefreshTimer = setInterval(() => {
@@ -488,6 +569,8 @@ function useWindyMap(containerRef, onVesselClick) {
       mapRef.current = null;
       selectVesselRef.current = null;
       clearVesselSelectionRef.current = null;
+      setLayerVisibilityRef.current = null;
+      getLayerVisibilityRef.current = null;
       searchPinLayerRef.current = null;
       if (vesselRefreshTimer) {
         clearInterval(vesselRefreshTimer);
@@ -526,6 +609,8 @@ function useWindyMap(containerRef, onVesselClick) {
     searchVessels,
     focusVessel,
     clearVesselSelection,
+    setExternalLayerVisibility,
+    getExternalLayerVisibility,
   };
 }
 
