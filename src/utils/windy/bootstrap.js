@@ -26,6 +26,8 @@ export const LEAFLET_JS_URL = "https://embed.windy.com/js/leaflet140_patched_til
 export const LEAFLET_CSS_URL = "https://unpkg.com/leaflet@1.4.0/dist/leaflet.css";
 export const LEAFLET_SHAPE_MARKERS_URL =
   "https://unpkg.com/leaflet-shape-markers@1.0.6/dist/leaflet-shape-markers.js";
+export const LEAFLET_POLYLINE_DECORATOR_URL =
+  "https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js";
 export const ESRI_LEAFLET_URL = "https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js";
 export const ESRI_LEAFLET_RENDERERS_URL =
   "https://unpkg.com/esri-leaflet-renderers@3.0.1/dist/esri-leaflet-renderers.js";
@@ -73,6 +75,7 @@ export async function ensureLeaflet14() {
 
   removeScript("leaflet-js-lib");
   removeScript("leaflet-shape-markers-lib");
+  removeScript("leaflet-polyline-decorator-lib");
   removeScript("esri-leaflet-lib");
   removeScript("esri-leaflet-renderers-lib");
   removeScript("windy-libboot");
@@ -116,6 +119,22 @@ export async function ensureLeafletShapeMarkers() {
     // don't hard-fail map startup.
     // eslint-disable-next-line no-console
     console.warn("Leaflet Shape Markers plugin did not expose expected API.");
+  }
+}
+
+export async function ensureLeafletPolylineDecorator() {
+  if (window?.L?.polylineDecorator && window?.L?.Symbol?.arrowHead) {
+    return;
+  }
+
+  removeScript("leaflet-polyline-decorator-lib");
+  await loadScript(
+    "leaflet-polyline-decorator-lib",
+    `${LEAFLET_POLYLINE_DECORATOR_URL}?v=${Date.now()}`,
+  );
+
+  if (!window?.L?.polylineDecorator || !window?.L?.Symbol?.arrowHead) {
+    throw new Error("Failed to initialize Leaflet PolylineDecorator.");
   }
 }
 

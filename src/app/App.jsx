@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 import { Box, Paper, Tab, Tabs } from "@mui/material";
 import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
 import FormatListBulletedOutlinedIcon from "@mui/icons-material/FormatListBulletedOutlined";
-import LoginPage from "./components/LoginPage";
-import MapWithWindyLayer from "./components/MapWithWindyLayer";
-import PortCallsList from "./components/PortCallsList";
+import LoginPage from "../features/auth/components/LoginPage";
+import MapWithWindyLayer from "../features/map/components/MapWithWindyLayer";
+import PortCallsList from "../features/port-calls/components/PortCallsList";
 import {
   clearStoredAuth,
   hasValidAuth,
   LOGIN_API_URL,
   storeAuthFromLoginResponse,
-} from "./utils/auth";
+} from "../utils/auth";
 
 async function parseJsonResponse(response) {
   const contentType = response.headers.get("content-type") || "";

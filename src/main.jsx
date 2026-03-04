@@ -24,10 +24,10 @@ const theme = createTheme({
   palette: {
     mode: "light",
     primary: {
-      main: "#0b1f3a",
+      main: "#0060a9",
     },
     secondary: {
-      main: "#0c7ea4",
+      main: "#0b4f87",
     },
     background: {
       default: "#eff4fb",

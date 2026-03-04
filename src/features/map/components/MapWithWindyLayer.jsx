@@ -40,7 +40,7 @@ import {
   getVesselGeographicCoordinates,
   getVesselTypeLabel,
   vesselFields,
-} from "../utils/vessel";
+} from "../../../utils/vessel";
 
 const NAVSTAT_LABELS = {
   0: "Under way using engine",
@@ -514,6 +514,7 @@ function MapWithWindyLayer() {
         }}
       >
         <Autocomplete
+          disablePortal
           size="small"
           options={searchOptions}
           filterOptions={(options) => options}
@@ -543,6 +544,24 @@ function MapWithWindyLayer() {
               ? "Type at least 2 characters"
               : "No vessel found"
           }
+          slotProps={{
+            popper: {
+              placement: "bottom-start",
+              sx: {
+                zIndex: 1000001,
+              },
+            },
+            paper: {
+              sx: {
+                mt: 0.5,
+              },
+            },
+            listbox: {
+              sx: {
+                maxHeight: isMobile ? 220 : 280,
+              },
+            },
+          }}
           renderOption={(props, option) => (
             <Box component="li" {...props}>
               <Stack spacing={0.1}>

@@ -6,33 +6,45 @@ import {
   CircularProgress,
   Divider,
   IconButton,
+  InputAdornment,
+  MenuItem,
   Stack,
   Tab,
   Tabs,
+  TextField,
   Tooltip,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
+import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { List } from "react-window";
-import { authenticatedFetch, getStoredAuth } from "../utils/auth";
-import PortCallRow from "./port-calls/PortCallRow";
+import { authenticatedFetch, getStoredAuth } from "../../../utils/auth";
+import PortCallRow from "./PortCallRow";
 import {
   COLLAPSED_ROW_HEIGHT,
   EVENT_FILTER_TABS,
   EXPANDED_ROW_HEIGHT,
   HEADER_FIELD_KEYS,
+  MOBILE_COLLAPSED_ROW_HEIGHT,
+  MOBILE_EXPANDED_ROW_HEIGHT,
   PORT_CALL_FIELDS,
   PORT_CALLS_API_URL,
   ROW_GAP,
-} from "./port-calls/constants";
-import { buildPortCallKey, getEventCategory } from "./port-calls/utils";
+} from "../constants";
+import { buildPortCallKey, getEventCategory } from "../utils";
 
 function PortCallsList() {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const [portCalls, setPortCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expandedRowKey, setExpandedRowKey] = useState(null);
   const [eventFilter, setEventFilter] = useState(EVENT_FILTER_TABS.ALL);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedPort, setSelectedPort] = useState("all");
 
   const loadPortCalls = useCallback(async () => {
     setLoading(true);
@@ -83,12 +95,53 @@ function PortCallsList() {
   );
 
   const filteredPortCallRows = useMemo(() => {
-    if (eventFilter === EVENT_FILTER_TABS.ALL) {
-      return portCallRows;
-    }
+    const query = searchQuery.trim().toLowerCase();
 
-    return portCallRows.filter((row) => row.__eventCategory === eventFilter);
-  }, [eventFilter, portCallRows]);
+    return portCallRows.filter((row) => {
+      if (
+        eventFilter !== EVENT_FILTER_TABS.ALL &&
+        row.__eventCategory !== eventFilter
+      ) {
+        return false;
+      }
+
+      if (selectedPort !== "all" && String(row?.port || "") !== selectedPort) {
+        return false;
+      }
+
+      if (!query) {
+        return true;
+      }
+
+      const searchable = [
+        row?.event,
+        row?.port,
+        row?.country,
+        row?.mmsi,
+        row?.imo,
+        row?.locode,
+        row?.voyageLocode,
+        row?.lastPort,
+        row?.lastCountry,
+      ]
+        .map((value) => String(value || "").toLowerCase())
+        .join(" ");
+
+      return searchable.includes(query);
+    });
+  }, [eventFilter, portCallRows, searchQuery, selectedPort]);
+
+  const portOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          portCallRows
+            .map((row) => String(row?.port || "").trim())
+            .filter(Boolean),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
+    [portCallRows],
+  );
 
   const { arrivalCount, departureCount } = useMemo(
     () =>
@@ -122,21 +175,29 @@ function PortCallsList() {
       rows: filteredPortCallRows,
       detailFields,
       expandedRowKey,
+      isMobile,
       onToggleRow: handleToggleRow,
     }),
-    [detailFields, expandedRowKey, filteredPortCallRows, handleToggleRow],
+    [detailFields, expandedRowKey, filteredPortCallRows, handleToggleRow, isMobile],
   );
 
   const getRowHeight = useCallback((index, props) => {
     const row = props?.rows?.[index];
+    const collapsedHeight = props?.isMobile
+      ? MOBILE_COLLAPSED_ROW_HEIGHT
+      : COLLAPSED_ROW_HEIGHT;
+    const expandedHeight = props?.isMobile
+      ? MOBILE_EXPANDED_ROW_HEIGHT
+      : EXPANDED_ROW_HEIGHT;
+
     if (!row) {
-      return COLLAPSED_ROW_HEIGHT + ROW_GAP;
+      return collapsedHeight + ROW_GAP;
     }
 
     return (
       (props.expandedRowKey === row.__rowKey
-        ? EXPANDED_ROW_HEIGHT
-        : COLLAPSED_ROW_HEIGHT) + ROW_GAP
+        ? expandedHeight
+        : collapsedHeight) + ROW_GAP
     );
   }, []);
 
@@ -177,28 +238,73 @@ function PortCallsList() {
         <Divider />
 
         {!loading && !error ? (
-          <Tabs
-            value={eventFilter}
-            onChange={(_event, value) => setEventFilter(value)}
-            variant="fullWidth"
-            sx={{ minHeight: 36 }}
-          >
-            <Tab
-              value={EVENT_FILTER_TABS.ALL}
-              label={`All (${portCallRows.length})`}
-              sx={{ minHeight: 36, textTransform: "none" }}
-            />
-            <Tab
-              value={EVENT_FILTER_TABS.ARRIVAL}
-              label={`Arrival (${arrivalCount})`}
-              sx={{ minHeight: 36, textTransform: "none" }}
-            />
-            <Tab
-              value={EVENT_FILTER_TABS.DEPARTURE}
-              label={`Departure (${departureCount})`}
-              sx={{ minHeight: 36, textTransform: "none" }}
-            />
-          </Tabs>
+          <>
+            <Tabs
+              value={eventFilter}
+              onChange={(_event, value) => setEventFilter(value)}
+              variant="fullWidth"
+              sx={{ minHeight: 36 }}
+            >
+              <Tab
+                value={EVENT_FILTER_TABS.ALL}
+                label={`All (${portCallRows.length})`}
+                sx={{ minHeight: 36, textTransform: "none" }}
+              />
+              <Tab
+                value={EVENT_FILTER_TABS.ARRIVAL}
+                label={`Arrival (${arrivalCount})`}
+                sx={{ minHeight: 36, textTransform: "none" }}
+              />
+              <Tab
+                value={EVENT_FILTER_TABS.DEPARTURE}
+                label={`Departure (${departureCount})`}
+                sx={{ minHeight: 36, textTransform: "none" }}
+              />
+            </Tabs>
+
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+              <TextField
+                size="small"
+                placeholder="Search by vessel, port, country, event..."
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                fullWidth
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchOutlinedIcon fontSize="small" />
+                    </InputAdornment>
+                  ),
+                }}
+              />
+              <TextField
+                select
+                size="small"
+                label="Port"
+                value={selectedPort}
+                onChange={(event) => setSelectedPort(event.target.value)}
+                sx={{ minWidth: { xs: "100%", sm: 170 } }}
+              >
+                <MenuItem value="all">All Ports</MenuItem>
+                {portOptions.map((port) => (
+                  <MenuItem key={port} value={port}>
+                    {port}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => {
+                  setSearchQuery("");
+                  setSelectedPort("all");
+                }}
+                sx={{ minWidth: { xs: "100%", sm: 88 } }}
+              >
+                Clear
+              </Button>
+            </Stack>
+          </>
         ) : null}
 
         {loading ? (
@@ -237,13 +343,7 @@ function PortCallsList() {
         !error &&
         portCallRows.length > 0 &&
         filteredPortCallRows.length === 0 ? (
-          <Alert severity="info">
-            No{" "}
-            {eventFilter === EVENT_FILTER_TABS.ARRIVAL
-              ? "Arrival"
-              : "Departure"}{" "}
-            Port Calls found.
-          </Alert>
+          <Alert severity="info">No Port Calls match current filters.</Alert>
         ) : null}
 
         {!loading && !error && filteredPortCallRows.length > 0 ? (

@@ -11,7 +11,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import kocLogo from "../../assets/images/KOC.png";
+import kocLogo from "../../../../assets/images/KOC.png";
 
 function LoginPage({ onLogin }) {
   const [username, setUsername] = useState("");

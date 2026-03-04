@@ -54,3 +54,5 @@ export const EVENT_FILTER_TABS = {
 export const ROW_GAP = 4;
 export const COLLAPSED_ROW_HEIGHT = 112;
 export const EXPANDED_ROW_HEIGHT = 272;
+export const MOBILE_COLLAPSED_ROW_HEIGHT = 146;
+export const MOBILE_EXPANDED_ROW_HEIGHT = 388;

@@ -55,6 +55,28 @@ export function buildPortCallKey(portCall, index) {
 }
 
 export function getPortCallHeaderTitle(portCall) {
+  const shipName = [
+    portCall?.shipName,
+    portCall?.vesselName,
+    portCall?.name,
+    portCall?.Name,
+  ]
+    .map((value) => String(value || "").trim())
+    .find(Boolean);
+  if (shipName) {
+    return shipName;
+  }
+
+  const mmsi = String(portCall?.mmsi || "").trim();
+  if (mmsi) {
+    return `MMSI ${mmsi}`;
+  }
+
+  const imo = String(portCall?.imo || "").trim();
+  if (imo) {
+    return `IMO ${imo}`;
+  }
+
   const port = formatValue(portCall?.port);
   const country = formatValue(portCall?.country);
 

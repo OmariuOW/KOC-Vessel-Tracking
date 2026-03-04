@@ -11,12 +11,12 @@ import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumb
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
-import { FIELD_ICON_MAP, ROW_GAP } from "./constants";
-import { formatValue, getPortCallHeaderTitle } from "./utils";
+import { FIELD_ICON_MAP, ROW_GAP } from "../constants";
+import { formatValue, getPortCallHeaderTitle } from "../utils";
 
-function LabelWithIcon({ icon: IconComponent, text }) {
+function LabelWithIcon({ icon: IconComponent, text, sx }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={0.5}>
+    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ minWidth: 0, ...sx }}>
       <IconComponent sx={{ fontSize: 14, color: "text.secondary" }} />
       <Typography
         variant="caption"
@@ -39,6 +39,7 @@ function PortCallRow({
   rows,
   detailFields,
   expandedRowKey,
+  isMobile,
   onToggleRow,
 }) {
   const portCall = rows[index];
@@ -54,7 +55,13 @@ function PortCallRow({
 
   return (
     <Box style={style}>
-      <Box sx={{ height: innerHeight, boxSizing: "border-box", pb: `${ROW_GAP}px` }}>
+      <Box
+        sx={{
+          height: innerHeight,
+          boxSizing: "border-box",
+          pb: `${ROW_GAP}px`,
+        }}
+      >
         <Accordion
           elevation={2}
           expanded={isExpanded}
@@ -89,13 +96,13 @@ function PortCallRow({
             }}
           >
             <Stack
-              direction="row"
+              direction={isMobile ? "column" : "row"}
               justifyContent="space-between"
-              alignItems="flex-start"
-              spacing={1}
+              alignItems={isMobile ? "stretch" : "flex-start"}
+              spacing={isMobile ? 0.5 : 1}
               sx={{ width: "100%" }}
             >
-              <Box sx={{ minWidth: 0 }}>
+              <Box sx={{ minWidth: 0, width: "100%" }}>
                 <Stack direction="row" alignItems="center" spacing={0.6}>
                   <PlaceOutlinedIcon
                     sx={{ fontSize: 16, color: "primary.main" }}
@@ -122,8 +129,8 @@ function PortCallRow({
                     text={formatValue(portCall?.event)}
                   />
                   <LabelWithIcon
-                    icon={ConfirmationNumberOutlinedIcon}
-                    text={`MMSI: ${formatValue(portCall?.mmsi)}`}
+                    icon={PlaceOutlinedIcon}
+                    text={`Port: ${formatValue(portCall?.port)}`}
                   />
                   <LabelWithIcon
                     icon={ConfirmationNumberOutlinedIcon}
@@ -134,6 +141,7 @@ function PortCallRow({
               <LabelWithIcon
                 icon={AccessTimeOutlinedIcon}
                 text={formatValue(portCall?.timestamp, true)}
+                sx={{ alignSelf: isMobile ? "flex-start" : "auto" }}
               />
             </Stack>
           </AccordionSummary>
@@ -144,9 +152,9 @@ function PortCallRow({
                 return (
                   <Stack
                     key={field.key}
-                    direction="row"
+                    direction={isMobile ? "column" : "row"}
                     justifyContent="space-between"
-                    spacing={2}
+                    spacing={isMobile ? 0.35 : 2}
                   >
                     <Stack
                       direction="row"
@@ -170,7 +178,7 @@ function PortCallRow({
                       variant="body2"
                       sx={{
                         fontWeight: 600,
-                        textAlign: "right",
+                        textAlign: isMobile ? "left" : "right",
                         wordBreak: "break-word",
                       }}
                     >

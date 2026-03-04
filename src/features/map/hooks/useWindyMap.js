@@ -8,13 +8,52 @@ import {
   WINDY_OPTIONS,
   ensureEsriLeaflet,
   ensureEsriLeafletRenderers,
+  ensureLeafletPolylineDecorator,
   ensureLeafletShapeMarkers,
   ensureLeaflet14,
   getWindyInitFn,
-} from "../utils/windy/bootstrap";
-import { loadScript, loadStylesheet } from "../utils/windy/domAssets";
-import { addExternalLayers } from "../utils/windy/layers";
-import { authenticatedFetch } from "../utils/auth";
+} from "../../../utils/windy/bootstrap";
+import { loadScript, loadStylesheet } from "../../../utils/windy/domAssets";
+import { addExternalLayers } from "../../../utils/windy/layers";
+import { authenticatedFetch } from "../../../utils/auth";
+
+const SEARCH_BAR_TOP_OFFSET_PX = 12;
+const SEARCH_BAR_HEIGHT_PX = 48;
+const SEARCH_BAR_EXTRA_CLEARANCE_PX = 70;
+const MIN_VISIBLE_TOP_PX = 80;
+const MIN_VISIBLE_BOTTOM_PX = 120;
+const HISTORY_BOTTOM_PADDING_RATIO = 0.3;
+
+function getVesselPoint(vessel) {
+  const lat = Number(vessel?.__point?.lat ?? vessel?.Latitude ?? vessel?.Point?.Y);
+  const lon = Number(vessel?.__point?.lon ?? vessel?.Longitude ?? vessel?.Point?.X);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return null;
+  }
+  return { lat, lon };
+}
+
+function flyToWithTopOffset(map, lat, lon, zoom, options = {}) {
+  const size = map?.getSize?.();
+  if (!size || !Number.isFinite(size.y)) {
+    map?.flyTo?.([lat, lon], zoom, options);
+    return;
+  }
+
+  const desiredY = Math.min(
+    Math.max(
+      SEARCH_BAR_TOP_OFFSET_PX + SEARCH_BAR_HEIGHT_PX + SEARCH_BAR_EXTRA_CLEARANCE_PX,
+      MIN_VISIBLE_TOP_PX,
+    ),
+    Math.max(size.y - MIN_VISIBLE_BOTTOM_PX, MIN_VISIBLE_TOP_PX),
+  );
+
+  const centerOffsetY = size.y / 2 - desiredY;
+  const vesselPoint = map.project([lat, lon], zoom);
+  const targetCenterPoint = vesselPoint.add([0, centerOffsetY]);
+  const targetCenter = map.unproject(targetCenterPoint, zoom);
+  map.flyTo(targetCenter, zoom, options);
+}
 
 function useWindyMap(containerRef, onVesselClick) {
   const [error, setError] = useState("");
@@ -113,6 +152,27 @@ function useWindyMap(containerRef, onVesselClick) {
         lineJoin: "round",
       }).addTo(historyGroup);
       path.bringToFront?.();
+
+      if (L.polylineDecorator && L.Symbol?.arrowHead) {
+        const masterTrail = path;
+        const historyDecorator = L.polylineDecorator(masterTrail, {
+          patterns: [
+            {
+              offset: 25,
+              repeat: 50,
+              symbol: L.Symbol.arrowHead({
+                pixelSize: 8,
+                pathOptions: {
+                  color: "#000",
+                  fillOpacity: 1,
+                  weight: 2,
+                },
+              }),
+            },
+          ],
+        }).addTo(historyGroup);
+        historyDecorator.bringToFront?.();
+      }
     }
 
     const firstPoint = orderedPoints[0];
@@ -147,7 +207,15 @@ function useWindyMap(containerRef, onVesselClick) {
 
     const bounds = (path || L.polyline(latlngs)).getBounds();
     if (bounds?.isValid?.()) {
-      map.fitBounds(bounds, { padding: [30, 30] });
+      const size = map.getSize?.();
+      const bottomPadding = Number.isFinite(size?.y)
+        ? Math.max(140, Math.round(size.y * HISTORY_BOTTOM_PADDING_RATIO))
+        : 180;
+      const topPadding = SEARCH_BAR_TOP_OFFSET_PX + SEARCH_BAR_HEIGHT_PX + SEARCH_BAR_EXTRA_CLEARANCE_PX;
+      map.fitBounds(bounds, {
+        paddingTopLeft: [30, topPadding],
+        paddingBottomRight: [30, bottomPadding],
+      });
     }
 
     return { count: latlngs.length };
@@ -271,16 +339,31 @@ function useWindyMap(containerRef, onVesselClick) {
       }
 
       const map = mapRef.current;
+      const vesselPoint = getVesselPoint(vessel);
       const selected = selectVesselRef.current?.(vessel, { openDetails: true, zoomTo: true });
       if (selected) {
         clearSearchPin();
+        if (map && vesselPoint) {
+          flyToWithTopOffset(
+            map,
+            vesselPoint.lat,
+            vesselPoint.lon,
+            Math.max(map.getZoom(), 9),
+            { duration: 0.7 },
+          );
+        }
         return;
       }
 
-      const point = vessel?.__point;
-      if (map && point && Number.isFinite(point.lat) && Number.isFinite(point.lon)) {
-        placeSearchPin(point.lat, point.lon);
-        map.flyTo([point.lat, point.lon], Math.max(map.getZoom(), 9), { duration: 0.7 });
+      if (map && vesselPoint) {
+        placeSearchPin(vesselPoint.lat, vesselPoint.lon);
+        flyToWithTopOffset(
+          map,
+          vesselPoint.lat,
+          vesselPoint.lon,
+          Math.max(map.getZoom(), 9),
+          { duration: 0.7 },
+        );
       }
 
       onVesselClick?.({
@@ -316,6 +399,7 @@ function useWindyMap(containerRef, onVesselClick) {
         await loadScript("windy-libboot", `${WINDY_BOOT_URL}?v=${Date.now()}`);
         await ensureEsriLeaflet();
         await ensureLeafletShapeMarkers();
+        await ensureLeafletPolylineDecorator();
         await ensureEsriLeafletRenderers();
 
         if (isCancelled) {
