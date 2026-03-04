@@ -3,6 +3,10 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  base: "/kocvesseltracking/",
+  build: {
+    outDir: "kocvesseltracking",
+  },
   plugins: [
     react(),
     VitePWA({
@@ -21,8 +25,8 @@ export default defineConfig({
         background_color: "#eff4fb",
         display: "standalone",
         orientation: "portrait",
-        scope: "/",
-        start_url: "/",
+        scope: "/kocvesseltracking/",
+        start_url: "/kocvesseltracking/",
         icons: [
           {
             src: "koc-192x192.png",
