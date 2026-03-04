@@ -57,7 +57,6 @@ const NAVSTAT_LABELS = {
 };
 
 const VESSEL_INFO_FIELD_LABELS = {
-  Timestamp: "Timestamp",
   Course: "Course",
   Heading: "Heading",
   Navstat: "Navigation Status",
@@ -767,7 +766,11 @@ function MapWithWindyLayer() {
                           minHeight: 64,
                         }}
                       >
-                        <Stack direction="row" spacing={0.6} alignItems="center">
+                        <Stack
+                          direction="row"
+                          spacing={0.6}
+                          alignItems="center"
+                        >
                           <VesselFieldIcon field={item.field} />
                           <Typography
                             variant="caption"

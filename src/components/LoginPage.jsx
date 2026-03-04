@@ -5,6 +5,8 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
+  FormControlLabel,
   Stack,
   TextField,
   Typography,
@@ -14,6 +16,7 @@ import kocLogo from "../../assets/images/KOC.png";
 function LoginPage({ onLogin }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -31,6 +34,7 @@ function LoginPage({ onLogin }) {
       const loginResult = await onLogin?.({
         username: username.trim(),
         password: password.trim(),
+        rememberMe,
       });
 
       if (!loginResult?.ok) {
@@ -69,7 +73,7 @@ function LoginPage({ onLogin }) {
                 Sign in to access the main dashboard.
               </Typography>
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                Demo login: admin / admin
+                Uses Marine API authentication.
               </Typography>
             </Stack>
 
@@ -95,6 +99,17 @@ function LoginPage({ onLogin }) {
                   onChange={(event) => setPassword(event.target.value)}
                   disabled={loading}
                   fullWidth
+                />
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={rememberMe}
+                      onChange={(event) => setRememberMe(event.target.checked)}
+                      disabled={loading}
+                    />
+                  }
+                  label="Remember me"
                 />
                 <Button
                   type="submit"

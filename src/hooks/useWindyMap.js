@@ -14,6 +14,7 @@ import {
 } from "../utils/windy/bootstrap";
 import { loadScript, loadStylesheet } from "../utils/windy/domAssets";
 import { addExternalLayers } from "../utils/windy/layers";
+import { authenticatedFetch } from "../utils/auth";
 
 function useWindyMap(containerRef, onVesselClick) {
   const [error, setError] = useState("");
@@ -173,7 +174,9 @@ function useWindyMap(containerRef, onVesselClick) {
       historyRequestSeqRef.current = requestSeq;
 
       try {
-        const response = await fetch(url.toString(), { signal: controller.signal });
+        const response = await authenticatedFetch(url.toString(), {
+          signal: controller.signal,
+        });
         if (!response.ok) {
           throw new Error(`History request failed (${response.status}).`);
         }
@@ -225,7 +228,7 @@ function useWindyMap(containerRef, onVesselClick) {
     url.searchParams.set("outSR", "4326");
     url.searchParams.set("resultRecordCount", "20");
 
-    const response = await fetch(url.toString());
+    const response = await authenticatedFetch(url.toString());
     if (!response.ok) {
       throw new Error(`Search request failed (${response.status}).`);
     }
